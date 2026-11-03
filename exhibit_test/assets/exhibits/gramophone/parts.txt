@@ -1,0 +1,5 @@
+# gramophone  height 0.55 m
+# part  file  pivot_x pivot_y pivot_z  axis_x axis_y axis_z  speed_deg_per_s
+body body.obj 0.00000 0.00000 0.00000 0.0000 0.0000 0.0000 0.0
+disc disc.obj -0.02254 0.16341 -0.01138 -0.0000 -1.0000 -0.0000 180.0
+crank crank.obj 0.10638 0.13447 0.01513 -1.0000 0.0000 0.0000 160.0
