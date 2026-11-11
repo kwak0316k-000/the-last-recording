@@ -1,0 +1,180 @@
+﻿// The Last Recording: 버려진 음향 박물관 - 메인 (공통 뼈대)
+// 창 생성, GLAD 초기화, 메인 루프, 입력 처리
+#include <glad/glad.h>   // 반드시 GLFW보다 먼저 include
+#include <GLFW/glfw3.h>
+
+#include "Camera.h"
+#include "Scene.h"
+#include "UI.h"
+
+#include "../imgui/imgui.h"
+#include <iostream>
+#include <memory>
+
+namespace {
+
+constexpr int WINDOW_W = 1280;
+constexpr int WINDOW_H = 720;
+const char* WINDOW_TITLE = "The Last Recording";
+
+// 마우스 시점 조작 상태
+struct InputState {
+    bool cursorCaptured = true;  // true: 마우스로 시점 회전 / false: ImGui 조작
+    bool firstMouse = true;      // 캡처 직후 커서 점프로 시점이 튀지 않게
+    double lastX = 0.0, lastY = 0.0;
+    bool escWasDown = false, tabWasDown = false;
+};
+
+void setCursorCaptured(GLFWwindow* window, InputState& input, UI& ui, bool captured)
+{
+    input.cursorCaptured = captured;
+    input.firstMouse = true;
+    glfwSetInputMode(window, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    ui.setMouseEnabled(!captured);
+}
+
+// 키를 "누른 순간"만 감지 (누르고 있는 동안 계속 토글되지 않게)
+bool pressedOnce(GLFWwindow* window, int key, bool& wasDown)
+{
+    bool down = glfwGetKey(window, key) == GLFW_PRESS;
+    bool pressed = down && !wasDown;
+    wasDown = down;
+    return pressed;
+}
+
+void glfwErrorCallback(int code, const char* desc)
+{
+    std::cerr << "[GLFW] error " << code << ": " << desc << "\n";
+}
+
+} // namespace
+
+int main()
+{
+    // ---------------- GLFW / 창 ----------------
+    glfwSetErrorCallback(glfwErrorCallback);
+    if (!glfwInit()) {
+        std::cerr << "Failed to initialize GLFW\n";
+        return -1;
+    }
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+#ifdef __APPLE__
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+#endif
+
+    GLFWwindow* window = glfwCreateWindow(WINDOW_W, WINDOW_H, WINDOW_TITLE, nullptr, nullptr);
+    if (!window) {
+        std::cerr << "Failed to create window\n";
+        glfwTerminate();
+        return -1;
+    }
+    glfwMakeContextCurrent(window);
+    glfwSwapInterval(1); // VSync
+
+    // ---------------- GLAD ----------------
+    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
+        std::cerr << "Failed to initialize GLAD\n";
+        glfwTerminate();
+        return -1;
+    }
+    std::cout << "OpenGL " << glGetString(GL_VERSION) << "\n";
+
+    // ---------------- GL 상태 ----------------
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_CULL_FACE);   // 방 바깥면은 안 그림 (모든 면 법선이 안쪽)
+    glCullFace(GL_BACK);
+    glFrontFace(GL_CCW);
+
+    // ---------------- 초기화 ----------------
+    UI ui;
+    if (!ui.init(window)) {
+        std::cerr << "Failed to initialize ImGui\n";
+        return -1;
+    }
+
+    // Scene은 GPU 리소스를 갖고 있으므로 glfwTerminate() 전에 해제되도록 unique_ptr 사용
+    auto scenePtr = std::make_unique<Scene>();
+    Scene& scene = *scenePtr;
+    if (!scene.init()) {
+        std::cerr << "Scene init failed (check shaders folder / working directory)\n";
+    }
+
+    Camera camera;
+    glm::vec2 spawn = scene.room().spawnXZ();
+    camera.placeAt(spawn.x, spawn.y, scene.room().spawnYaw());
+
+    LightingSettings lighting;
+    InputState input;
+    setCursorCaptured(window, input, ui, true);
+
+    double lastTime = glfwGetTime();
+
+    // ---------------- 메인 루프 ----------------
+    while (!glfwWindowShouldClose(window)) {
+        double now = glfwGetTime();
+        float dt = static_cast<float>(now - lastTime);
+        lastTime = now;
+        if (dt > 0.1f) dt = 0.1f; // 창 드래그 등으로 멈췄다가 큰 dt가 들어와 벽을 넘지 않게
+
+        glfwPollEvents();
+
+        // --- 마우스 캡처 토글: ESC 또는 Tab ---
+        bool escPressed = pressedOnce(window, GLFW_KEY_ESCAPE, input.escWasDown);
+        bool tabPressed = pressedOnce(window, GLFW_KEY_TAB, input.tabWasDown);
+        if (escPressed || tabPressed)
+            setCursorCaptured(window, input, ui, !input.cursorCaptured);
+
+        // 커서가 풀린 상태에서 ImGui 밖을 클릭하면 다시 시점 조작으로
+        if (!input.cursorCaptured && !ui.wantsMouse() &&
+            glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+            setCursorCaptured(window, input, ui, true);
+
+        // --- 마우스 시점 회전 (콜백 대신 매 프레임 커서 위치를 읽음 → ImGui 콜백과 충돌 없음) ---
+        double mx, my;
+        glfwGetCursorPos(window, &mx, &my);
+        if (input.cursorCaptured) {
+            if (input.firstMouse) {
+                input.lastX = mx; input.lastY = my;
+                input.firstMouse = false;
+            }
+            camera.rotate(static_cast<float>(mx - input.lastX), static_cast<float>(my - input.lastY));
+        }
+        input.lastX = mx; input.lastY = my;
+
+        // --- 키보드 이동 (ImGui 텍스트 입력 중이 아닐 때만) ---
+        MoveInput move;
+        if (input.cursorCaptured || !ImGui::GetIO().WantCaptureKeyboard) {
+            move.forward = glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
+            move.back    = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
+            move.left    = glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS;
+            move.right   = glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS;
+            move.run     = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
+        }
+        camera.move(move, dt, &scene.room().walkArea());
+
+        // --- UI ---
+        ui.beginFrame();
+        if (ui.drawDebugWindow(camera, lighting, input.cursorCaptured))
+            camera.placeAt(spawn.x, spawn.y, scene.room().spawnYaw());
+
+        // --- 렌더링 ---
+        int fbW, fbH;
+        glfwGetFramebufferSize(window, &fbW, &fbH);
+        glViewport(0, 0, fbW, fbH);
+        glClearColor(0.01f, 0.01f, 0.012f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        if (fbW > 0 && fbH > 0) // 최소화 상태에서는 aspect 계산 불가
+            scene.render(camera, static_cast<float>(fbW) / fbH, lighting);
+
+        ui.endFrame();
+        glfwSwapBuffers(window);
+    }
+
+    scenePtr.reset(); // GL 컨텍스트가 살아있을 때 버퍼/텍스처 삭제
+    ui.shutdown();
+    glfwTerminate();
+    return 0;
+}
