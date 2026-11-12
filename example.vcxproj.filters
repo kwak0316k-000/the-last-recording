@@ -66,6 +66,12 @@
     <ClCompile Include="src\UI.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
+    <ClCompile Include="src\Model.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ObjLoader.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Camera.h">
@@ -90,6 +96,12 @@
       <Filter>소스 파일</Filter>
     </ClInclude>
     <ClInclude Include="src\UI.h">
+      <Filter>소스 파일</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Model.h">
+      <Filter>소스 파일</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ObjLoader.h">
       <Filter>소스 파일</Filter>
     </ClInclude>
   </ItemGroup>

@@ -15,11 +15,14 @@ struct Box2D {
 // 걸을 수 있는 영역 = 여러 Box2D의 합집합
 class WalkArea {
 public:
-    void clear() { m_boxes.clear(); }
+    void clear() { m_boxes.clear(); m_blockers.clear(); }
     void addBox(const Box2D& b) { m_boxes.push_back(b); }
+    // (B) 걸을 수 있는 영역 안에서 막을 곳 (받침대·테이블 등). 여기 안에는 설 수 없음
+    void addBlocker(const Box2D& b) { m_blockers.push_back(b); }
     bool canStand(float x, float z) const;
 private:
     std::vector<Box2D> m_boxes;
+    std::vector<Box2D> m_blockers;
 };
 
 struct MoveInput {
