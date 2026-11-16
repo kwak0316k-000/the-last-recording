@@ -3,6 +3,8 @@
 
 bool WalkArea::canStand(float x, float z) const
 {
+    for (const Box2D& b : m_blockers)   // (B) 전시품 자리는 먼저 막음
+        if (b.contains(x, z)) return false;
     for (const Box2D& b : m_boxes)
         if (b.contains(x, z)) return true;
     return false;

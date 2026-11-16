@@ -23,6 +23,7 @@ struct InputState {
     bool firstMouse = true;      // 캡처 직후 커서 점프로 시점이 튀지 않게
     double lastX = 0.0, lastY = 0.0;
     bool escWasDown = false, tabWasDown = false;
+    bool eWasDown = false;       // (B) E: 가까운 전시품 재생/정지
 };
 
 void setCursorCaptured(GLFWwindow* window, InputState& input, UI& ui, bool captured)
@@ -152,7 +153,13 @@ int main()
             move.right   = glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS;
             move.run     = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
         }
-        camera.move(move, dt, &scene.room().walkArea());
+        camera.move(move, dt, &scene.walkArea());   // (B) 전시품 자리까지 막은 걷기 영역
+
+        // --- (B) 전시품 재생/정지: E 키 (시점 조작 중일 때만) ---
+        bool ePressed = pressedOnce(window, GLFW_KEY_E, input.eWasDown);
+        if (ePressed && input.cursorCaptured)
+            scene.interact(camera);
+        scene.update(dt);
 
         // --- UI ---
         ui.beginFrame();

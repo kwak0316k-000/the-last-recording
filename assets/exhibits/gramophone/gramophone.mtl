@@ -1,0 +1,7 @@
+newmtl Scene_-_Root
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Scene_-_Root_baseColor.png
+norm textures/Scene_-_Root_normal.png
+map_Bump textures/Scene_-_Root_normal.png
+map_Pr textures/Scene_-_Root_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

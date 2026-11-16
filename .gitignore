@@ -427,3 +427,6 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 imgui.ini
+# 3D 모델 OBJ는 올림 (빌드 중간 파일 .obj와 구분)
+!assets/**/*.obj
+!exhibit_test/**/*.obj
