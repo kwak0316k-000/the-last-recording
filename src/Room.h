@@ -70,6 +70,7 @@ private:
     struct Surface {
         std::unique_ptr<Mesh> mesh;
         Texture diffuse;
+        Texture roughness;          // 텍스처 유닛 1 (G 채널 = 거칠기). 모델(B)과 같은 규칙
         glm::vec3 tint{ 1.0f };
     };
 

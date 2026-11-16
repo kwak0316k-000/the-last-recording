@@ -24,6 +24,7 @@ struct InputState {
     double lastX = 0.0, lastY = 0.0;
     bool escWasDown = false, tabWasDown = false;
     bool eWasDown = false;       // (B) E: 가까운 전시품 재생/정지
+    bool fWasDown = false;       // (A) F: 손전등 켜기/끄기
 };
 
 void setCursorCaptured(GLFWwindow* window, InputState& input, UI& ui, bool captured)
@@ -161,9 +162,15 @@ int main()
             scene.interact(camera);
         scene.update(dt);
 
+        // --- (A) 손전등 켜기/끄기: F 키 (주운 뒤에만 동작) ---
+        bool fPressed = pressedOnce(window, GLFW_KEY_F, input.fWasDown);
+        if (fPressed && input.cursorCaptured)
+            scene.flashlight().toggle();
+        scene.updateLights(camera, dt); // 손전등이 시선을 따라가고, 복도 전구가 깜빡임
+
         // --- UI ---
         ui.beginFrame();
-        if (ui.drawDebugWindow(camera, lighting, input.cursorCaptured))
+        if (ui.drawDebugWindow(camera, lighting, scene, input.cursorCaptured))
             camera.placeAt(spawn.x, spawn.y, scene.room().spawnYaw());
 
         // --- 렌더링 ---
