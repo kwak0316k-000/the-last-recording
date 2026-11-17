@@ -27,9 +27,9 @@ class Shader;
 // 치수 상수 (발표 자료 권장값, 여기만 바꾸면 전체가 따라 바뀜)
 namespace RoomDims {
     // 전시실
-    constexpr float EXHIBIT_W = 14.0f; // X 방향 (가로)
-    constexpr float EXHIBIT_D = 11.0f;  // Z 방향 (세로)
-    constexpr float EXHIBIT_H = 4.5f;
+    constexpr float EXHIBIT_W = 10.0f; // X 방향 (가로)
+    constexpr float EXHIBIT_D = 8.0f;  // Z 방향 (세로)
+    constexpr float EXHIBIT_H = 3.5f;
     // 복도
     constexpr float CORRIDOR_L = 10.0f; // X 방향 길이
     constexpr float CORRIDOR_W = 3.0f; // Z 방향 폭
