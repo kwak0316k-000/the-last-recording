@@ -18,38 +18,35 @@ bool Scene::init()
     m_corridorBulb.light.range = 7.0f;
     m_corridorBulb.baseIntensity = 2.0f;
 
-    // ---------------- (B) 전시품 로딩 ----------------
-    // 남은 전시품(턴테이블, 괘종시계, 다이얼 전화기, 오르골, 카세트)도 같은 방식으로 추가
+    // ---------------- (B) 모델 로딩 ----------------
+    // 모든 모델은 tools/gltf2obj.py 로 변환: 단위 미터, +Y 위, 바닥 y = 0, 가로·세로 중심이 원점
     bool ok = true;
-    ok &= m_gramophoneTable.load("assets/exhibits/round_table");
+    ok &= m_turntable.load("assets/exhibits/turntable");
     ok &= m_gramophone.load("assets/exhibits/gramophone");
-    if (!ok) std::cerr << "[Scene] some exhibits failed to load (check assets/exhibits)\n";
+    ok &= m_clock.load("assets/exhibits/clock");
+    ok &= m_phone.load("assets/exhibits/phone");
+    ok &= m_musicbox.load("assets/exhibits/musicbox");
+    ok &= m_cassette.load("assets/exhibits/cassette");
+    ok &= m_turntableTable.load("assets/exhibits/round_table");
+    ok &= m_gramophoneTable.load("assets/exhibits/round_table");
+    ok &= m_phoneStand.load("assets/props/side_table_tall");
+    ok &= m_musicboxStand.load("assets/props/side_table_tall");
+    ok &= m_cassetteStand.load("assets/props/wooden_table");
+    ok &= m_cabinet.load("assets/props/vintage_cabinet");
+    ok &= m_flashlightModel.load("assets/props/flashlight");
+    if (!ok) std::cerr << "[Scene] some models failed to load (check assets/exhibits, assets/props)\n";
+
+    m_exhibits = { &m_turntable, &m_gramophone, &m_clock, &m_phone, &m_musicbox, &m_cassette };
+    m_allModels = { &m_turntableTable, &m_gramophoneTable, &m_phoneStand, &m_musicboxStand, &m_cassetteStand,
+                    &m_cabinet,
+                    &m_turntable, &m_gramophone, &m_clock, &m_phone, &m_musicbox, &m_cassette };
 
     // ---------------- (B) 배치 ----------------
-    // 위쪽 벽(z = -EXHIBIT_D/2) 앞, 왼쪽부터 1 턴테이블 · 2 축음기 · 3 괘종시계
-    //   x 위치는 전시실 가로를 4등분: 1/4, 2/4, 3/4 지점
-    using namespace RoomDims;
-    const float wallZ = -EXHIBIT_D * 0.5f;
-
-    // 크기 조절: 원본 테이블은 지름 1.4m, 높이 1.0m로 큼 → 0.75배 (지름 약 1.05m, 높이 약 0.75m)
-    //            축음기는 변환 때 높이 0.55m로 맞춤 → 1.2배 (약 0.66m, 실제 나팔 축음기 크기)
-    const float tableScale = 0.75f;
-    const float gramophoneScale = 1.2f;
-    const float tableHalf = 0.7f * tableScale;    // 테이블 반지름 (원본 0.7m)
-    const float tableTop = 1.005f * tableScale;   // 테이블 윗면 높이 (원본 실측 1.005m)
-    const glm::vec3 slot2(EXHIBIT_W * 0.50f, 0.0f, wallZ + tableHalf + 0.4f); // 벽에서 0.4m 띄움
-
-    m_gramophoneTable.transform = glm::scale(glm::translate(glm::mat4(1.0f), slot2), glm::vec3(tableScale));
-    // 축음기 나팔은 모델 기준 +Z(방 안쪽)를 보고 있어서 회전 없이 테이블 위에 올림
-    m_gramophone.transform = glm::scale(glm::translate(glm::mat4(1.0f), slot2 + glm::vec3(0.0f, tableTop, 0.0f)),
-                                        glm::vec3(gramophoneScale));
-
-    m_exhibits = { &m_gramophone };
-    m_allModels = { &m_gramophoneTable, &m_gramophone };
-
-    // ---------------- (B) 걷기 영역: 받침대 자리는 못 지나가게 ----------------
-    m_walkArea = m_room.walkArea();
-    m_walkArea.addBlocker(m_gramophoneTable.footprint(PLAYER_RADIUS));
+    // 기본 배치표를 만들고 → assets/layout.txt 가 있으면 그 값으로 덮어쓰고 → 모델 행렬·걷기 영역에 적용
+    // (배치표·저장·편집 창은 SceneLayout.cpp)
+    setupDefaultLayout();
+    loadLayout();
+    applyLayout();
 
     return true;
 }
@@ -61,7 +58,19 @@ void Scene::update(float dt)
 
 std::string Scene::interact(const Camera& camera)
 {
-    // 카메라(발 위치)에서 가장 가까운 전시품을 찾고, 손 닿는 거리(2m) 안이면 재생/정지
+    // 1) 손전등 줍기: 아직 바닥에 있고 1.5m 안이면 → A의 Flashlight 에 넘김 (줍자마자 켜짐)
+    if (m_flashlightOnFloor && !m_flashlight.isOwned()) {
+        glm::vec3 p = m_flashlightModel.position();
+        if (glm::length(glm::vec2(p.x - camera.position.x, p.z - camera.position.z)) < 1.5f) {
+            m_flashlight.pickUp();
+            m_flashlightOnFloor = false;
+            std::cout << "[Scene] flashlight picked up\n";
+            return "flashlight";
+        }
+    }
+
+    // 2) 전시품: 카메라(발 위치)에서 가장 가까운 전시품을 찾고, 손 닿는 거리(2m) 안이면 재생/정지
+    //    (지금 움직이는 부품이 있는 건 축음기뿐. 나머지는 13주차에 부품 분리·애니메이션 추가)
     const float reach = 2.0f;
     Model* best = nullptr;
     float bestDist = reach;
@@ -80,8 +89,10 @@ void Scene::drawGeometry(Shader& shader, bool bindMaterials)
 {
     m_room.draw(shader, bindMaterials);
 
-    // (B) 전시품·받침대 그리기 (uModel, uNormalMatrix, uMaterial.* 는 Model::draw 가 설정)
+    // (B) 전시품·받침대·소품 그리기 (uModel, uNormalMatrix, uMaterial.* 는 Model::draw 가 설정)
     for (const Model* m : m_allModels) m->draw(shader, bindMaterials);
+    // 바닥 손전등은 주우면(디버그 버튼으로 받아도) 안 그림
+    if (m_flashlightOnFloor && !m_flashlight.isOwned()) m_flashlightModel.draw(shader, bindMaterials);
 }
 
 void Scene::updateLights(const Camera& camera, float dt)

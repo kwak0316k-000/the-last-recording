@@ -172,6 +172,7 @@ int main()
         ui.beginFrame();
         if (ui.drawDebugWindow(camera, lighting, scene, input.cursorCaptured))
             camera.placeAt(spawn.x, spawn.y, scene.room().spawnYaw());
+        scene.drawLayoutWindow(camera); // (B) 배치 편집 창
 
         // --- 렌더링 ---
         int fbW, fbH;
