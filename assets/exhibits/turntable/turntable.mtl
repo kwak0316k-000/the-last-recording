@@ -1,0 +1,7 @@
+newmtl main
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/main_baseColor.png
+norm textures/main_normal.png
+map_Bump textures/main_normal.png
+map_Pr textures/main_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

@@ -1,0 +1,7 @@
+newmtl rotary_phone
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/rotary_phone_baseColor.jpeg
+norm textures/rotary_phone_normal.png
+map_Bump textures/rotary_phone_normal.png
+map_Pr textures/rotary_phone_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

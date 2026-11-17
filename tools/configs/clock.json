@@ -1,0 +1,10 @@
+{
+  "gltf": "다운받은폴더/scene.gltf",
+  "out": "assets/exhibits/clock",
+  "name": "clock",
+  "height_m": 2.1,
+  "exclude": [
+    "Glass"
+  ],
+  "parts": {}
+}

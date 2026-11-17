@@ -1,0 +1,7 @@
+newmtl side_table_tall_01
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/side_table_tall_01_diff_2k.jpg
+norm textures/side_table_tall_01_nor_gl_2k.jpg
+map_Bump textures/side_table_tall_01_nor_gl_2k.jpg
+map_Pr textures/side_table_tall_01_arm_2k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

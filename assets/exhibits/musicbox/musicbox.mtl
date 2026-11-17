@@ -1,0 +1,35 @@
+newmtl Box_Mat
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Box_Mat_baseColor.png
+norm textures/Box_Mat_normal.png
+map_Bump textures/Box_Mat_normal.png
+map_Pr textures/Box_Mat_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Lid_Mat
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Lid_Mat_baseColor.png
+norm textures/Lid_Mat_normal.png
+map_Bump textures/Lid_Mat_normal.png
+map_Pr textures/Lid_Mat_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Hinges_Screws_Mirror_Mat
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Hinges_Screws_Mirror_Mat_baseColor.png
+norm textures/Hinges_Screws_Mirror_Mat_normal.png
+map_Bump textures/Hinges_Screws_Mirror_Mat_normal.png
+map_Pr textures/Hinges_Screws_Mirror_Mat_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl InnerSyst_Mat
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/InnerSyst_Mat_baseColor.png
+norm textures/InnerSyst_Mat_normal.png
+map_Bump textures/InnerSyst_Mat_normal.png
+map_Pr textures/InnerSyst_Mat_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Legs_Key_Mat
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Legs_Key_Mat_baseColor.png
+norm textures/Legs_Key_Mat_normal.png
+map_Bump textures/Legs_Key_Mat_normal.png
+map_Pr textures/Legs_Key_Mat_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
