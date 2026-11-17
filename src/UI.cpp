@@ -48,7 +48,7 @@ bool UI::wantsMouse() const
     return ImGui::GetIO().WantCaptureMouse;
 }
 
-bool UI::drawDebugWindow(Camera& camera, LightingSettings& lighting, bool cursorCaptured)
+bool UI::drawDebugWindow(Camera& camera, LightingSettings& lighting, Scene& scene, bool cursorCaptured)
 {
     bool resetRequested = false;
 
@@ -70,18 +70,60 @@ bool UI::drawDebugWindow(Camera& camera, LightingSettings& lighting, bool cursor
         if (ImGui::Button("Reset to spawn")) resetRequested = true;
     }
 
-    if (ImGui::CollapsingHeader("Lighting (temp, week 11)", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::Checkbox("Ambient", &lighting.ambientOn);
-        ImGui::SliderFloat("Ambient strength", &lighting.ambientStrength, 0.0f, 1.0f);
-        ImGui::Checkbox("Directional light", &lighting.dirLightOn);
-        ImGui::SliderFloat("Dir intensity", &lighting.dirLightIntensity, 0.0f, 2.0f);
-        ImGui::SliderFloat3("Dir direction", &lighting.dirLightDir.x, -1.0f, 1.0f);
-        // TODO(12주차): 조명 모드 전환, 손전등 세기·각도, 전구 깜빡임 속도
-        // TODO(13~14주차): 그림자 / 후처리 on/off
+    // ---------------- 조명 모드 ----------------
+    if (ImGui::CollapsingHeader("Lighting mode", ImGuiTreeNodeFlags_DefaultOpen)) {
+        const char* modes[] = { "Flashlight only", "Flashlight + ambient", "Debug (bright)" };
+        int mode = static_cast<int>(lighting.mode);
+        if (ImGui::Combo("Mode", &mode, modes, IM_ARRAYSIZE(modes)))
+            lighting.mode = static_cast<LightingMode>(mode);
+
+        if (lighting.mode == LightingMode::FlashlightAmbient)
+            ImGui::SliderFloat("Ambient strength", &lighting.ambientStrength, 0.0f, 0.2f, "%.3f");
+        if (lighting.mode == LightingMode::Debug) {
+            ImGui::SliderFloat("Debug ambient", &lighting.debugAmbient, 0.0f, 1.0f);
+            ImGui::SliderFloat("Debug dir light", &lighting.debugDirLight.intensity, 0.0f, 2.0f);
+        }
+    }
+
+    // ---------------- 손전등 ----------------
+    if (ImGui::CollapsingHeader("Flashlight", ImGuiTreeNodeFlags_DefaultOpen)) {
+        Flashlight& fl = scene.flashlight();
+        if (!fl.isOwned()) {
+            ImGui::TextDisabled("Not picked up yet");
+            // B의 "손전등 줍기"가 들어오기 전 테스트용
+            if (ImGui::Button("Give flashlight (debug)")) fl.pickUp();
+        } else {
+            bool on = fl.isOn();
+            if (ImGui::Checkbox("On (F)", &on)) fl.setOn(on);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Drop (debug)")) fl.reset();
+        }
+        ImGui::SliderFloat("Intensity", &fl.intensity, 0.0f, 8.0f);
+        ImGui::SliderFloat("Inner angle", &fl.innerDeg, 2.0f, 40.0f, "%.1f deg");
+        ImGui::SliderFloat("Outer angle", &fl.outerDeg, 2.0f, 60.0f, "%.1f deg");
+        if (fl.outerDeg < fl.innerDeg + 0.5f) fl.outerDeg = fl.innerDeg + 0.5f; // 바깥 원은 항상 안쪽보다 크게
+    }
+
+    // ---------------- 복도 전구 ----------------
+    if (ImGui::CollapsingHeader("Corridor bulb", ImGuiTreeNodeFlags_DefaultOpen)) {
+        FlickerBulb& bulb = scene.corridorBulb();
+        ImGui::Checkbox("Bulb on", &bulb.light.enabled);
+        ImGui::SliderFloat("Bulb intensity", &bulb.baseIntensity, 0.0f, 5.0f);
+        ImGui::Checkbox("Flicker", &bulb.flickerEnabled);
+        ImGui::SliderFloat("Flicker speed", &bulb.flickerSpeed, 0.2f, 3.0f, "x%.1f");
+    }
+
+    // ---------------- 효과 (이후 주차) ----------------
+    if (ImGui::CollapsingHeader("Effects")) {
+        ImGui::BeginDisabled(); // 아직 구현 전이라 회색으로 표시만
+        ImGui::Checkbox("Shadows (week 13)", &lighting.shadowsEnabled);
+        ImGui::Checkbox("Post-processing (week 14)", &lighting.postProcessEnabled);
+        ImGui::EndDisabled();
     }
 
     ImGui::Separator();
     ImGui::TextDisabled("WASD: move  Shift: run  Mouse: look");
+    ImGui::TextDisabled("F: flashlight  E: play exhibit");
     ImGui::End();
 
     return resetRequested;

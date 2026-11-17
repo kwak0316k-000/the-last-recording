@@ -119,7 +119,11 @@ bool Room::build()
     m_walls.diffuse.loadFromFile("assets/textures/decrepit_wallpaper_diff_1k.jpg", { 0.35f, 0.30f, 0.25f });
     m_floor.diffuse.loadFromFile("assets/textures/old_wood_floor_diff_1k.jpg", { 0.30f, 0.20f, 0.12f });
     m_ceiling.diffuse.loadFromFile("assets/textures/ceiling_interior_diff_1k.jpg", { 0.50f, 0.50f, 0.48f });
-    // TODO(12주차): roughness 맵 로드 / TODO(B, 13주차): normal 맵 로드
+    // 거칠기 맵 (12주차): 반사광 세기·퍼짐을 결정. 없으면 "완전히 거침(1.0)" → 반사광 없음
+    m_walls.roughness.loadFromFile("assets/textures/decrepit_wallpaper_rough_1k.jpg", { 1.0f, 1.0f, 1.0f });
+    m_floor.roughness.loadFromFile("assets/textures/old_wood_floor_rough_1k.jpg", { 1.0f, 1.0f, 1.0f });
+    m_ceiling.roughness.loadFromFile("assets/textures/ceiling_interior_rough_1k.jpg", { 1.0f, 1.0f, 1.0f });
+    // TODO(B, 13주차): normal 맵 로드
 
     // ---------------- 걸을 수 있는 영역 (충돌) ----------------
     // 각 공간을 플레이어 반지름만큼 안쪽으로 줄인 사각형들의 합집합
@@ -146,6 +150,10 @@ void Room::draw(Shader& shader, bool bindMaterials) const
         if (bindMaterials) {
             s->diffuse.bind(0);
             shader.setInt("uMaterial.diffuseMap", 0);
+            // 유닛 1에도 반드시 방의 거칠기 맵을 묶는다.
+            // 안 묶으면 직전에 그린 모델의 거칠기 텍스처가 남아 있어서 바닥이 엉뚱하게 번들거림
+            s->roughness.bind(1);
+            shader.setInt("uMaterial.roughnessMap", 1);
             shader.setVec3("uMaterial.tint", s->tint);
         }
         s->mesh->draw();

@@ -54,6 +54,13 @@ bool Texture::loadFromFile(const std::string& path, const glm::vec3& fallbackCol
     glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, format, GL_UNSIGNED_BYTE, data);
     glGenerateMipmap(GL_TEXTURE_2D);
 
+    // 흑백(1채널) 이미지는 GL_RED 로 올라가서 셰이더에서 .g/.b 를 읽으면 0이 나온다.
+    // 거칠기 맵은 .g 를 읽으므로 R 값을 G·B 에도 복사해서 보이게 한다 (swizzle)
+    if (channels == 1) {
+        GLint swizzle[4] = { GL_RED, GL_RED, GL_RED, GL_ONE };
+        glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzle);
+    }
+
     // 큰 벽/바닥에 반복해서 붙이기 위해 GL_REPEAT
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);

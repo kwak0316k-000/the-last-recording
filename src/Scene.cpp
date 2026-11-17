@@ -10,6 +10,14 @@ bool Scene::init()
     }
     m_room.build();
 
+    // ---------------- (A) 복도 깜빡이는 전구 ----------------
+    m_corridorBulb.light.enabled = true;
+    m_corridorBulb.light.position = m_room.corridorBulbPosition();
+    m_corridorBulb.light.color = { 1.0f, 0.75f, 0.45f };      // 낡은 백열전구의 주황빛
+    m_corridorBulb.light.attenuation = { 1.0f, 0.22f, 0.20f }; // 복도 양 끝(약 5m)까지 희미하게 닿음
+    m_corridorBulb.light.range = 7.0f;
+    m_corridorBulb.baseIntensity = 2.0f;
+
     // ---------------- (B) 전시품 로딩 ----------------
     // 남은 전시품(턴테이블, 괘종시계, 다이얼 전화기, 오르골, 카세트)도 같은 방식으로 추가
     bool ok = true;
@@ -76,6 +84,12 @@ void Scene::drawGeometry(Shader& shader, bool bindMaterials)
     for (const Model* m : m_allModels) m->draw(shader, bindMaterials);
 }
 
+void Scene::updateLights(const Camera& camera, float dt)
+{
+    m_flashlight.update(camera);
+    m_corridorBulb.update(dt);
+}
+
 void Scene::render(const Camera& camera, float aspect, const LightingSettings& lighting)
 {
     Shader& s = m_basicShader;
@@ -84,14 +98,26 @@ void Scene::render(const Camera& camera, float aspect, const LightingSettings& l
     s.setMat4("uProj", camera.projection(aspect));
     s.setVec3("uViewPos", camera.position);
 
-    // 환경광: 꺼져 있으면 0
-    glm::vec3 ambient = lighting.ambientOn ? lighting.ambientColor * lighting.ambientStrength : glm::vec3(0.0f);
+    // ---- 조명 모드에 따라 환경광·방향광 결정 ----
+    glm::vec3 ambient(0.0f);
+    DirLight dir; // 기본: 꺼짐
+    switch (lighting.mode) {
+    case LightingMode::FlashlightOnly:
+        break; // 환경광 0, 방향광 없음
+    case LightingMode::FlashlightAmbient:
+        ambient = lighting.ambientColor * lighting.ambientStrength;
+        break;
+    case LightingMode::Debug:
+        ambient = glm::vec3(lighting.debugAmbient);
+        dir = lighting.debugDirLight;
+        break;
+    }
     s.setVec3("uAmbient", ambient);
+    setDirLight(s, dir);
 
-    // 임시 방향광
-    s.setBool("uDirLight.enabled", lighting.dirLightOn);
-    s.setVec3("uDirLight.direction", glm::normalize(lighting.dirLightDir));
-    s.setVec3("uDirLight.color", lighting.dirLightColor * lighting.dirLightIntensity);
+    // ---- 손전등(spot) + 복도 전구(point): 모든 모드에서 켜짐 ----
+    setSpotLight(s, m_flashlight.light());
+    setPointLights(s, &m_corridorBulb.light, 1);
 
     drawGeometry(s, true);
 }
