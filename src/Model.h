@@ -40,6 +40,8 @@ public:
     glm::vec3 localMax() const { return m_max; }
     // 바닥(XZ)에서 차지하는 영역 + pad 만큼 넓힌 사각형 → 걷기 영역에서 막을 때 사용
     Box2D footprint(float pad) const;
+    // 월드 좌표 경계 상자 (경계 상자 8개 모서리를 transform 으로 옮겨서 감싼 상자) → 조준(광선) 검사용
+    void worldBounds(glm::vec3& outMin, glm::vec3& outMax) const;
 
 private:
     struct SubMesh {

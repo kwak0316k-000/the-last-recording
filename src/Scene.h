@@ -42,12 +42,13 @@ public:
     void updateLights(const Camera& camera, float dt);
     void render(const Camera& camera, float aspect, const LightingSettings& lighting);
 
-    // (B) E 키 상호작용
-    //     1) 복도 바닥 손전등 근처(1.5m)이고 아직 안 주웠으면 → 줍기 (m_flashlight.pickUp())
-    //     2) 아니면 가장 가까운 전시품(2m 이내) 재생/정지
+    // (B) 상호작용: E 키 또는 시점 조작 중 마우스 클릭
+    //     화면 가운데 조준점으로 바라보는 대상(손 닿는 거리 3m 안)에 반응
+    //       바닥 손전등 → 줍기 (m_flashlight.pickUp()) / 전시품 → 재생·정지
     //     반환값: 주운/토글한 대상 이름 (없으면 빈 문자열)
-    //     TODO(B, 12주차): 조준점(시선) 기반 선택으로 바꾸기
     std::string interact(const Camera& camera);
+    // (B) 조준점 + "[E] Gramophone - play" 같은 안내 (ImGui 전경에 그림). ui.beginFrame() 뒤에 호출
+    void drawAimHud(const Camera& camera, bool cursorCaptured) const;
 
     Room& room() { return m_room; }
     const Room& room() const { return m_room; }
@@ -79,6 +80,9 @@ private:
         // 기본값 (Reset 버튼용)
         float dx, dz, dYaw, dItem, dStand;
     };
+    // 조준한 배치표 항목 번호 (전시품·바닥 손전등만, 없으면 -1)
+    int aimTarget(const Camera& camera) const;
+
     void setupDefaultLayout();
     void applyLayout();                 // 배치표 → 모델 행렬 + 걷기 영역(받침대 자리 막기)
     bool loadLayout();                  // assets/layout.txt → 배치표 (없으면 false, 기본값 유지)

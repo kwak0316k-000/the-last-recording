@@ -1,5 +1,9 @@
 ﻿#include "Scene.h"
+#include "../imgui/imgui.h"
 #include <glm/gtc/matrix_transform.hpp>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <iostream>
 
 bool Scene::init()
@@ -56,33 +60,112 @@ void Scene::update(float dt)
     for (Model* m : m_exhibits) m->update(dt);
 }
 
+// ---------------- (B) 조준(시선) 선택 ----------------
+namespace {
+// 광선(origin + t * dir)과 축 정렬 상자의 교차 (slab 방법). 맞으면 들어가는 거리 t
+bool rayHitsBox(const glm::vec3& o, const glm::vec3& d, const glm::vec3& mn, const glm::vec3& mx, float& tHit)
+{
+    float t0 = 0.0f, t1 = 1e9f;
+    for (int k = 0; k < 3; ++k) {
+        if (std::fabs(d[k]) < 1e-8f) {                 // 이 축과 평행 → 상자 두께 안에 있어야 함
+            if (o[k] < mn[k] || o[k] > mx[k]) return false;
+            continue;
+        }
+        float a = (mn[k] - o[k]) / d[k], b = (mx[k] - o[k]) / d[k];
+        if (a > b) std::swap(a, b);
+        t0 = std::max(t0, a);
+        t1 = std::min(t1, b);
+        if (t0 > t1) return false;
+    }
+    tHit = t0;
+    return true;
+}
+// "2 Gramophone" → "Gramophone" (화면 안내용)
+const char* shortLabel(const char* label)
+{
+    return (label[0] >= '0' && label[0] <= '9' && label[1] == ' ') ? label + 2 : label;
+}
+} // namespace
+
+int Scene::aimTarget(const Camera& camera) const
+{
+    // 눈 위치에서 시선 방향으로 광선을 쏴서, 손 닿는 거리(3m) 안에서 가장 먼저 맞는 대상
+    //   전시품: 전시품 + 받침대를 합친 상자 (작은 전화기·오르골도 받침대째 조준하면 됨)
+    //   바닥 손전등: 작아서 상자를 15cm 넉넉하게
+    const float reach = 3.0f;
+    const glm::vec3 o = camera.position, d = camera.front();
+    int best = -1;
+    float bestT = reach;
+    for (int i = 0; i < int(m_layout.size()); ++i) {
+        const Placement& p = m_layout[i];
+        bool isFlashlight = (p.item == &m_flashlightModel);
+        bool isExhibit = std::find(m_exhibits.begin(), m_exhibits.end(), p.item) != m_exhibits.end();
+        if (isFlashlight && (!m_flashlightOnFloor || m_flashlight.isOwned())) continue;
+        if (!isFlashlight && !isExhibit) continue;     // 찬장 같은 소품은 조준 대상 아님
+
+        glm::vec3 mn, mx;
+        p.item->worldBounds(mn, mx);
+        if (p.stand) {
+            glm::vec3 smn, smx;
+            p.stand->worldBounds(smn, smx);
+            mn = glm::min(mn, smn); mx = glm::max(mx, smx);
+        }
+        if (isFlashlight) { mn -= glm::vec3(0.15f); mx += glm::vec3(0.15f); }
+
+        float t;
+        if (rayHitsBox(o, d, mn, mx, t) && t < bestT) { bestT = t; best = i; }
+    }
+    return best;
+}
+
 std::string Scene::interact(const Camera& camera)
 {
-    // 1) 손전등 줍기: 아직 바닥에 있고 1.5m 안이면 → A의 Flashlight 에 넘김 (줍자마자 켜짐)
-    if (m_flashlightOnFloor && !m_flashlight.isOwned()) {
-        glm::vec3 p = m_flashlightModel.position();
-        if (glm::length(glm::vec2(p.x - camera.position.x, p.z - camera.position.z)) < 1.5f) {
-            m_flashlight.pickUp();
-            m_flashlightOnFloor = false;
-            std::cout << "[Scene] flashlight picked up\n";
-            return "flashlight";
-        }
-    }
+    // E 키 또는 시점 조작 중 마우스 클릭: 조준한 대상에 반응
+    int i = aimTarget(camera);
+    if (i < 0) return {};
+    const Placement& p = m_layout[i];
 
-    // 2) 전시품: 카메라(발 위치)에서 가장 가까운 전시품을 찾고, 손 닿는 거리(2m) 안이면 재생/정지
-    //    (지금 움직이는 부품이 있는 건 축음기뿐. 나머지는 13주차에 부품 분리·애니메이션 추가)
-    const float reach = 2.0f;
-    Model* best = nullptr;
-    float bestDist = reach;
-    for (Model* m : m_exhibits) {
-        glm::vec2 d(m->position().x - camera.position.x, m->position().z - camera.position.z);
-        float dist = glm::length(d);
-        if (dist < bestDist) { bestDist = dist; best = m; }
+    // 1) 바닥 손전등 → A의 Flashlight 에 넘김 (줍자마자 켜짐)
+    if (p.item == &m_flashlightModel) {
+        m_flashlight.pickUp();
+        m_flashlightOnFloor = false;
+        std::cout << "[Scene] flashlight picked up\n";
+        return "flashlight";
     }
-    if (!best) return {};
-    best->togglePlay();
-    std::cout << "[Scene] " << best->name() << (best->isPlaying() ? " : play\n" : " : stop\n");
-    return best->name();
+    // 2) 전시품 → 재생/정지 (지금 움직이는 부품이 있는 건 축음기뿐. 나머지는 13·14주차)
+    p.item->togglePlay();
+    std::cout << "[Scene] " << p.item->name() << (p.item->isPlaying() ? " : play\n" : " : stop\n");
+    return p.item->name();
+}
+
+void Scene::drawAimHud(const Camera& camera, bool cursorCaptured) const
+{
+    // 시점 조작 중일 때만: 화면 가운데 조준점 + 조준한 대상 안내 문구
+    if (!cursorCaptured) return;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const ImVec2 c(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f);
+
+    int i = aimTarget(camera);
+    if (i < 0) {
+        dl->AddCircleFilled(c, 2.5f, IM_COL32(230, 230, 230, 150));   // 평소: 작은 점
+        return;
+    }
+    dl->AddCircle(c, 7.0f, IM_COL32(226, 169, 59, 230), 20, 2.0f);   // 조준 중: 호박색 고리
+    dl->AddCircleFilled(c, 2.5f, IM_COL32(226, 169, 59, 230));
+
+    const Placement& p = m_layout[i];
+    char text[128];
+    if (p.item == &m_flashlightModel)
+        std::snprintf(text, sizeof(text), "[E] Pick up flashlight");
+    else if (!p.item->hasMovingParts())
+        std::snprintf(text, sizeof(text), "[E] %s", shortLabel(p.label));   // 애니메이션은 13·14주차
+    else
+        std::snprintf(text, sizeof(text), "[E] %s - %s", shortLabel(p.label), p.item->isPlaying() ? "stop" : "play");
+
+    ImVec2 size = ImGui::CalcTextSize(text);
+    ImVec2 pos(c.x - size.x * 0.5f, c.y + 18.0f);
+    dl->AddText(ImVec2(pos.x + 1, pos.y + 1), IM_COL32(0, 0, 0, 200), text);   // 그림자
+    dl->AddText(pos, IM_COL32(237, 229, 214, 240), text);
 }
 
 void Scene::drawGeometry(Shader& shader, bool bindMaterials)

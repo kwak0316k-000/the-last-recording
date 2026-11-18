@@ -23,7 +23,8 @@ struct InputState {
     bool firstMouse = true;      // 캡처 직후 커서 점프로 시점이 튀지 않게
     double lastX = 0.0, lastY = 0.0;
     bool escWasDown = false, tabWasDown = false;
-    bool eWasDown = false;       // (B) E: 가까운 전시품 재생/정지
+    bool eWasDown = false;       // (B) E: 조준한 전시품 재생/정지, 손전등 줍기
+    bool clickWasDown = false;   // (B) 시점 조작 중 왼쪽 클릭: E와 같은 동작
     bool fWasDown = false;       // (A) F: 손전등 켜기/끄기
 };
 
@@ -121,6 +122,7 @@ int main()
         if (dt > 0.1f) dt = 0.1f; // 창 드래그 등으로 멈췄다가 큰 dt가 들어와 벽을 넘지 않게
 
         glfwPollEvents();
+        const bool wasCaptured = input.cursorCaptured; // (B) 커서를 다시 잡는 클릭은 상호작용으로 치지 않기 위해
 
         // --- 마우스 캡처 토글: ESC 또는 Tab ---
         bool escPressed = pressedOnce(window, GLFW_KEY_ESCAPE, input.escWasDown);
@@ -156,9 +158,12 @@ int main()
         }
         camera.move(move, dt, &scene.walkArea());   // (B) 전시품 자리까지 막은 걷기 영역
 
-        // --- (B) 전시품 재생/정지: E 키 (시점 조작 중일 때만) ---
+        // --- (B) 조준한 대상 상호작용: E 키 또는 왼쪽 클릭 (시점 조작 중일 때만) ---
         bool ePressed = pressedOnce(window, GLFW_KEY_E, input.eWasDown);
-        if (ePressed && input.cursorCaptured)
+        bool clickDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+        bool clicked = clickDown && !input.clickWasDown && wasCaptured;
+        input.clickWasDown = clickDown;
+        if ((ePressed || clicked) && input.cursorCaptured)
             scene.interact(camera);
         scene.update(dt);
 
@@ -173,6 +178,7 @@ int main()
         if (ui.drawDebugWindow(camera, lighting, scene, input.cursorCaptured))
             camera.placeAt(spawn.x, spawn.y, scene.room().spawnYaw());
         scene.drawLayoutWindow(camera); // (B) 배치 편집 창
+        scene.drawAimHud(camera, input.cursorCaptured); // (B) 조준점 + 대상 안내
 
         // --- 렌더링 ---
         int fbW, fbH;

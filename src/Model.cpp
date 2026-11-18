@@ -138,3 +138,15 @@ Box2D Model::footprint(float pad) const
     b.minX -= pad; b.maxX += pad; b.minZ -= pad; b.maxZ += pad;
     return b;
 }
+
+void Model::worldBounds(glm::vec3& outMin, glm::vec3& outMax) const
+{
+    outMin = glm::vec3(1e9f);
+    outMax = glm::vec3(-1e9f);
+    for (int i = 0; i < 8; ++i) {
+        glm::vec3 c((i & 1) ? m_max.x : m_min.x, (i & 2) ? m_max.y : m_min.y, (i & 4) ? m_max.z : m_min.z);
+        glm::vec3 w = glm::vec3(transform * glm::vec4(c, 1.0f));
+        outMin = glm::min(outMin, w);
+        outMax = glm::max(outMax, w);
+    }
+}
