@@ -149,6 +149,7 @@
     <ClCompile Include="src\ObjLoader.cpp" />
     <ClCompile Include="src\Room.cpp" />
     <ClCompile Include="src\Scene.cpp" />
+    <ClCompile Include="src\SceneLayout.cpp" />
     <ClCompile Include="src\Shader.cpp" />
     <ClCompile Include="src\stb_image_impl.cpp" />
     <ClCompile Include="src\Texture.cpp" />

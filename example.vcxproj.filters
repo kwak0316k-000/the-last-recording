@@ -72,6 +72,12 @@
     <ClCompile Include="src\ObjLoader.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
+    <ClCompile Include="src\Light.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
+    <ClCompile Include="src\SceneLayout.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Camera.h">
@@ -103,6 +109,12 @@
     </ClInclude>
     <ClInclude Include="src\ObjLoader.h">
       <Filter>소스 파일</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Flashlight.h">
+      <Filter>헤더 파일</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Light.h">
+      <Filter>헤더 파일</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

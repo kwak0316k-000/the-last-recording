@@ -77,6 +77,11 @@ for pname, p in cfg["parts"].items():
     for nm in p["nodes"]:
         for d in descendants(idx[nm]):
             if "mesh" in nodes[d]: assign[d] = pname
+# "exclude": [노드 이름] → 그 노드와 하위 메쉬는 빼고 변환 (예: 모델에 딸려 온 바닥판)
+excluded = set()
+for nm in cfg.get("exclude", []):
+    excluded.update(descendants(idx[nm]))
+mesh_nodes = [i for i in mesh_nodes if i not in excluded]
 for i in mesh_nodes: assign.setdefault(i, "body")
 
 # ---- 월드 좌표로 모든 꼭짓점 모으기 ----
@@ -99,7 +104,12 @@ for i in mesh_nodes:
 
 # ---- 크기·위치 통일: 바닥 y=0, x/z 중심 0, 높이 = height_m ----
 allP = np.vstack(allP); lo, hi = allP.min(0), allP.max(0)
-s = cfg["scale"] if "scale" in cfg else cfg["height_m"] / (hi[1] - lo[1])   # "scale": 원본 단위를 그대로 쓸 때
+if "scale" in cfg:            # 원본 단위를 그대로 (Poly Haven처럼 이미 미터인 모델)
+    s = cfg["scale"]
+elif "width_m" in cfg:        # 가로·세로 중 긴 쪽을 이 길이(미터)로
+    s = cfg["width_m"] / max(hi[0] - lo[0], hi[2] - lo[2])
+else:                         # 높이를 이 길이(미터)로
+    s = cfg["height_m"] / (hi[1] - lo[1])   # "scale": 원본 단위를 그대로 쓸 때
 off = np.array([-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2])
 norm = lambda p: (p + off) * s
 

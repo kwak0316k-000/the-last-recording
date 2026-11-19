@@ -1,0 +1,18 @@
+newmtl ClockCase
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/ClockCase_baseColor.png
+norm textures/ClockCase_normal.png
+map_Bump textures/ClockCase_normal.png
+map_Pr textures/ClockCase_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Clockface
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Clockface_baseColor.png
+norm textures/Clockface_normal.png
+map_Bump textures/Clockface_normal.png
+map_Pr textures/Clockface_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl MoonDial
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/MoonDial_baseColor.png
+

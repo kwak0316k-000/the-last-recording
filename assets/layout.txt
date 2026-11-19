@@ -1,0 +1,10 @@
+# The Last Recording - exhibit layout (saved from the Layout (B) window)
+# name  x  z  rotation(deg)  itemScale  standScale
+turntable      2.460   -3.075     0.0  1.000  0.750
+gramophone     5.960   -3.150     0.0  1.200  0.750
+clock          9.650   -1.410   -89.0  1.000  1.000
+phone          9.400    1.640   -90.0  1.000  1.000
+musicbox       7.500    3.408   180.0  1.000  1.000
+cassette       5.000    3.360   180.0  1.000  1.600
+cabinet        0.385   -2.410    90.0  1.000  1.000
+flashlight    -5.200    0.350    30.0  1.000  1.000

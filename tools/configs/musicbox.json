@@ -1,0 +1,10 @@
+{
+  "gltf": "다운받은폴더/scene.gltf",
+  "out": "assets/exhibits/musicbox",
+  "name": "musicbox",
+  "width_m": 0.24,
+  "exclude": [
+    "glass"
+  ],
+  "parts": {}
+}

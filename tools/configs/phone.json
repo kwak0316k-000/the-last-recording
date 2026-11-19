@@ -1,0 +1,11 @@
+{
+  "gltf": "다운받은폴더/scene.gltf",
+  "out": "assets/exhibits/phone",
+  "name": "phone",
+  "width_m": 0.24,
+  "exclude": [
+    "tabletop",
+    "BezierCurve.006"
+  ],
+  "parts": {}
+}
