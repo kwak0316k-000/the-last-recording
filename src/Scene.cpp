@@ -2,6 +2,7 @@
 #include "../imgui/imgui.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <iostream>
@@ -58,6 +59,224 @@ bool Scene::init()
 void Scene::update(float dt)
 {
     for (Model* m : m_exhibits) m->update(dt);
+    updatePhoneCall(dt);
+}
+
+// ---------------- (B) 전화 통화 ----------------
+// 수화기 들기 → 번호 입력(숫자 키, 최대 3자리) → 신호음 → 딸깍 → 지지직 → 내려놓기
+// 수화기 위치: phone/parts.txt 의 handset 시간표 (0~0.5초 들기, 0.5~1.0초 내려놓기)를 여기서 직접 넘김
+// 다이얼 각도: 입력한 숫자에 맞춰 여기서 계산 (parts.txt 의 dial 은 움직임 없음)
+namespace {
+constexpr float kLiftTime = 0.5f;       // 수화기 들어 올리는 시간
+constexpr float kHangTime = 0.5f;       // 내려놓는 시간
+constexpr int kMaxDigits = 3;
+// 신호가 간 뒤 (Calling 단계 시작부터)
+constexpr float kRing1 = 0.3f, kRing2 = 3.3f, kAnswer = 5.1f, kStatic = 5.3f, kCallEnd = 8.3f;
+constexpr float kAutoCall = 4.0f;       // 번호를 하나라도 돌렸으면, 마지막 다이얼 후 이 시간 지나면 자동으로 걸림
+constexpr float kNoNumber = 12.0f;      // 아무 번호도 안 돌리면 이 시간 뒤 내려놓음
+// 수화기 줄의 두 끝 (phone 모델 기준 좌표, 변환기로 원래 줄의 끝을 잰 값)
+const glm::vec3 kCordAnchor(-0.0487f, 0.0078f, -0.0210f);   // 본체 쪽
+const glm::vec3 kCordTop(-0.0806f, 0.1533f, -0.0164f);      // 수화기(송화구) 쪽
+
+// 숫자별 다이얼을 돌리는 각도 (도). 실제 다이얼처럼 1이 가장 짧고 0이 가장 김
+float dialAngle(char d)
+{
+    int n = (d == '0') ? 10 : d - '0';
+    return 55.0f + 27.0f * n;            // 1: 82도 ... 9: 298도, 0: 325도
+}
+
+// 늘어난 꼬불꼬불 줄: +Y 방향으로 길이 len 인 나선 관
+std::unique_ptr<Mesh> buildCordMesh(float len)
+{
+    const float pitch = 0.018f;      // 늘어난 코일 간격
+    const float coilR = 0.0055f;     // 코일 반지름
+    const float tubeR = 0.0016f;     // 줄 굵기
+    const int perCoil = 12, sides = 6;
+    int rings = std::max(2, int(len / pitch * perCoil));
+    std::vector<Vertex> v;
+    std::vector<unsigned int> idx;
+    for (int i = 0; i <= rings; ++i) {
+        float s = float(i) / rings;
+        float a = 6.2831853f * (len / pitch) * s;
+        glm::vec3 c(coilR * std::cos(a), len * s, coilR * std::sin(a));
+        glm::vec3 T = glm::normalize(glm::vec3(-coilR * std::sin(a) * 6.2831853f / pitch, 1.0f, coilR * std::cos(a) * 6.2831853f / pitch));
+        glm::vec3 N0 = glm::normalize(glm::vec3(std::cos(a), 0.0f, std::sin(a)));
+        N0 = glm::normalize(N0 - T * glm::dot(N0, T));
+        glm::vec3 B = glm::cross(T, N0);
+        for (int k = 0; k < sides; ++k) {
+            float b = 6.2831853f * k / sides;
+            glm::vec3 n = N0 * std::cos(b) + B * std::sin(b);
+            v.push_back({ c + n * tubeR, n, glm::vec2(float(k) / sides, s * 20.0f), T });
+        }
+    }
+    for (int i = 0; i < rings; ++i)
+        for (int k = 0; k < sides; ++k) {
+            unsigned a0 = i * sides + k, a1 = i * sides + (k + 1) % sides;
+            unsigned b0 = a0 + sides, b1 = a1 + sides;
+            idx.insert(idx.end(), { a0, b0, a1, a1, b0, b1 });
+        }
+    return std::make_unique<Mesh>(v, idx);
+}
+} // namespace
+
+void Scene::phoneCue(const char* what)
+{
+    // TODO(B): 소리 넣으면 여기서 재생 (발신음, 다이얼 소리, 신호음, 딸깍, 지지직)
+    std::cout << "[Phone] " << what << "\n";
+}
+
+void Scene::startPhoneCall()
+{
+    m_phone.setManualSequence(true);
+    m_phone.setPlaying(true);
+    m_phonePhase = PhonePhase::Lifting;
+    m_phonePhaseT = 0.0f;
+    m_dialDigits.clear();
+    m_dialQueue.clear();
+    m_dialBusy = false;
+    m_dialEnter = false;
+    m_dialIdleT = 0.0f;
+    phoneCue("pick up handset");
+}
+
+void Scene::hangUpPhone(const char* why)
+{
+    if (m_phonePhase == PhonePhase::Idle || m_phonePhase == PhonePhase::HangingUp) return;
+    // 들어 올리는 중이었으면 그 높이에서 바로 내려옴
+    float seq = m_phone.sequenceTime();
+    m_phonePhaseT = (m_phonePhase == PhonePhase::Lifting) ? (kLiftTime - seq) : 0.0f;
+    m_phonePhase = PhonePhase::HangingUp;
+    m_dialQueue.clear();
+    phoneCue(why);
+}
+
+void Scene::phoneKey(char key)
+{
+    if (m_phonePhase != PhonePhase::Dialing) return;
+    if (key >= '0' && key <= '9') {
+        if (int(m_dialDigits.size()) >= kMaxDigits) return;
+        m_dialDigits += key;
+        m_dialQueue += key;
+    } else if (key == '\n') {
+        if (m_dialDigits.empty()) hangUpPhone("hang up (no number)");
+        else m_dialEnter = true;
+    }
+}
+
+void Scene::updatePhoneCall(float dt)
+{
+    if (m_phonePhase == PhonePhase::Idle) {
+        m_handsetInHand = m_cordActive = false;
+        m_phone.setPartVisible("handset", true);
+        m_phone.setPartVisible("cord", true);
+        return;
+    }
+    m_phonePhaseT += dt;
+    float prevT = m_phonePhaseT - dt;
+    auto passed = [&](float c) { return prevT < c && c <= m_phonePhaseT; };
+
+    switch (m_phonePhase) {
+    case PhonePhase::Lifting:
+        m_phone.setSequenceTime(std::min(m_phonePhaseT, kLiftTime));
+        if (m_phonePhaseT >= kLiftTime) { m_phonePhase = PhonePhase::Dialing; m_phonePhaseT = 0.0f; phoneCue("dial tone"); }
+        break;
+
+    case PhonePhase::Dialing: {
+        // 다이얼 한 칸: 손가락으로 끝까지 돌림(빠르게) → 잠깐 멈춤 → 스프링으로 되돌아옴(일정한 속도)
+        if (!m_dialBusy && !m_dialQueue.empty()) {
+            char d = m_dialQueue[0];
+            m_dialQueue.erase(0, 1);
+            m_dialCur = dialAngle(d);
+            m_dialT = 0.0f;
+            m_dialBusy = true;
+            std::string cue = std::string("dial ") + d;
+            phoneCue(cue.c_str());
+        }
+        if (m_dialBusy) {
+            m_dialT += dt;
+            float pull = m_dialCur / 380.0f, hold = 0.12f, ret = m_dialCur / 280.0f;
+            float a;
+            if (m_dialT < pull) { float u = m_dialT / pull; a = m_dialCur * u * u * (3.0f - 2.0f * u); }
+            else if (m_dialT < pull + hold) a = m_dialCur;
+            else if (m_dialT < pull + hold + ret) a = m_dialCur * (1.0f - (m_dialT - pull - hold) / ret);
+            else { a = 0.0f; m_dialBusy = false; m_dialIdleT = 0.0f; }
+            m_phone.setPartAngle("dial", -a);   // 앞에서 봐서 시계 방향
+        } else {
+            m_dialIdleT += dt;
+        }
+        bool dialDone = !m_dialBusy && m_dialQueue.empty();
+        bool ready = !m_dialDigits.empty() && dialDone &&
+                     ((int(m_dialDigits.size()) >= kMaxDigits || m_dialEnter) ? m_dialIdleT > 0.6f : m_dialIdleT > kAutoCall);
+        if (ready) {
+            m_phonePhase = PhonePhase::Calling; m_phonePhaseT = 0.0f;
+            std::string cue = "calling " + m_dialDigits;
+            phoneCue(cue.c_str());
+        } else if (m_dialDigits.empty() && m_phonePhaseT > kNoNumber) {
+            hangUpPhone("hang up (no number)");
+        }
+        break;
+    }
+
+    case PhonePhase::Calling:
+        if (passed(kRing1) || passed(kRing2)) phoneCue("ringback tone");
+        if (passed(kAnswer)) phoneCue("click (answered)");
+        if (passed(kStatic)) phoneCue("static noise");
+        if (m_phonePhaseT >= kCallEnd) hangUpPhone("hang up");
+        break;
+
+    case PhonePhase::HangingUp: {
+        m_phone.setSequenceTime(kLiftTime + std::min(m_phonePhaseT, kHangTime));
+        // 다이얼이 돌아가는 중이었으면 제자리로
+        float a = std::max(0.0f, m_dialBusy ? m_dialCur - 600.0f * m_phonePhaseT : 0.0f);
+        m_phone.setPartAngle("dial", -a);
+        if (m_phonePhaseT >= kHangTime + 0.2f) {
+            m_phonePhase = PhonePhase::Idle;
+            m_dialBusy = false;
+            m_phone.setPartAngle("dial", 0.0f);
+            m_phone.setPlaying(false);
+            m_phone.setSequenceTime(0.0f);
+            phoneCue("call ended");
+        }
+        break;
+    }
+    case PhonePhase::Idle: break;
+    }
+
+    // 손에 든 동안: 받침 위 수화기 숨김. 통화 중엔 원래 줄 대신 늘어난 줄
+    m_handsetInHand = (m_phonePhase == PhonePhase::Dialing || m_phonePhase == PhonePhase::Calling);
+    m_cordActive = (m_phonePhase != PhonePhase::Idle);
+    m_phone.setPartVisible("handset", !m_handsetInHand);
+    m_phone.setPartVisible("cord", !m_cordActive);
+}
+
+void Scene::updateCord()
+{
+    if (!m_cordActive) return;
+    if (!m_cordDiffuse.id()) {   // 처음 한 번: 단색 재질
+        m_cordDiffuse.createSolid({ 0.62f, 0.60f, 0.55f });   // 원래 줄처럼 밝은 은회색
+        m_cordRough.createSolid({ 0.5f, 0.5f, 0.5f });
+        m_cordNormal.createSolid({ 0.5f, 0.5f, 1.0f });
+    }
+    // 줄 끝: 손에 들었으면 왼손 = 눈에서 왼쪽 16cm, 눈높이보다 약간 위 (수화기를 왼쪽 귀에 댄 자세)
+    //        → 화면에서는 전화기에서 왼쪽 위로 줄이 늘어져 보임
+    //        아니면 올라가거나 내려오는 수화기의 송화구 쪽 끝
+    glm::vec3 hand = m_handsetInHand
+        ? m_view.position - m_view.right() * 0.16f + glm::vec3(0.0f, 0.05f, 0.0f) - m_view.front() * 0.02f
+        : glm::vec3(m_phone.transform * glm::vec4(kCordTop + m_phone.partOffset("handset"), 1.0f));
+    glm::vec3 anchor = glm::vec3(m_phone.transform * glm::vec4(kCordAnchor, 1.0f));
+    glm::vec3 d = hand - anchor;
+    float len = glm::length(d);
+    if (len < 0.02f) return;
+    if (!m_cordMesh || std::fabs(len - m_cordLen) > 0.01f) { m_cordMesh = buildCordMesh(len); m_cordLen = len; }
+
+    // +Y 로 만든 줄을 anchor → hand 방향으로 돌림
+    glm::vec3 y(0, 1, 0), dir = d / len;
+    glm::mat4 R(1.0f);
+    glm::vec3 axis = glm::cross(y, dir);
+    float c = glm::clamp(glm::dot(y, dir), -1.0f, 1.0f);
+    if (glm::length(axis) > 1e-5f) R = glm::rotate(glm::mat4(1.0f), std::acos(c), glm::normalize(axis));
+    else if (c < 0.0f) R = glm::rotate(glm::mat4(1.0f), 3.1415927f, glm::vec3(1, 0, 0));
+    m_cordModel = glm::translate(glm::mat4(1.0f), anchor) * R * glm::scale(glm::mat4(1.0f), glm::vec3(1.0f, m_cordLen > 0 ? len / m_cordLen : 1.0f, 1.0f));
 }
 
 // ---------------- (B) 조준(시선) 선택 ----------------
@@ -125,6 +344,12 @@ std::string Scene::interact(const Camera& camera)
     if (i < 0) return {};
     const Placement& p = m_layout[i];
 
+    // 0) 통화 중인 전화기 → 바로 끊기 (수화기 내려놓기)
+    if (p.item == &m_phone && m_phone.isPlaying()) {
+        hangUpPhone("hang up (E)");
+        return p.item->name();
+    }
+
     // 1) 바닥 손전등 → A의 Flashlight 에 넘김 (줍자마자 켜짐)
     if (p.item == &m_flashlightModel) {
         m_flashlight.pickUp();
@@ -132,10 +357,81 @@ std::string Scene::interact(const Camera& camera)
         std::cout << "[Scene] flashlight picked up\n";
         return "flashlight";
     }
-    // 2) 전시품 → 재생/정지 (지금 움직이는 부품이 있는 건 축음기뿐. 나머지는 13·14주차)
-    p.item->togglePlay();
+    // 2) 전시품 → 재생/정지 (움직임은 각 전시품 parts.txt 에 정의, Model::update 가 진행)
+    if (p.item == &m_phone) startPhoneCall();   // 전화기: 수화기 들기부터 시작 (번호는 숫자 키)
+    else p.item->togglePlay();
     std::cout << "[Scene] " << p.item->name() << (p.item->isPlaying() ? " : play\n" : " : stop\n");
+
+    // 3) 작은 전시품(전화기·오르골·카세트)은 재생하면 숙여서 보기, 정지하면 일어서기
+    glm::vec3 eye; float yaw, pitch;
+    if (p.item->isPlaying() && leanEnabled && leanPose(i, camera, eye, yaw, pitch)) m_leanIndex = i;
+    else if (m_leanIndex == i) m_leanIndex = -1;
     return p.item->name();
+}
+
+// 숙였을 때의 눈 위치·시선. 숙여서 볼 전시품이 아니면 false
+// 숙여서 볼 때 바라볼 점: 경계 상자 중심. 전화기는 줄 때문에 상자가 왼쪽으로 치우쳐서 다이얼 쪽으로
+glm::vec3 Scene::leanFocus(int index) const
+{
+    const Placement& p = m_layout[index];
+    if (p.item == &m_phone) return glm::vec3(m_phone.transform * glm::vec4(0.0234f, 0.075f, 0.03f, 1.0f));
+    glm::vec3 mn, mx;
+    p.item->worldBounds(mn, mx);
+    return (mn + mx) * 0.5f;
+}
+
+bool Scene::leanPose(int index, const Camera& player, glm::vec3& eye, float& yaw, float& pitch) const
+{
+    // 전시품별: 전시품 중심에서 얼마나 떨어져서(dist), 얼마나 위에서(height) 볼지 (미터)
+    struct Lean { const Model* item; float dist, height; };
+    const Lean leans[] = {
+        { &m_phone,    0.34f, 0.14f },   // 다이얼이 앞쪽으로 기울어 있어서 거의 정면
+        { &m_musicbox, 0.40f, 0.24f },   // 뚜껑 안쪽 실린더가 보이게 약간 위에서
+        { &m_cassette, 0.30f, 0.34f },   // 누워 있어서 위에서 내려다보기
+    };
+    const Placement& p = m_layout[index];
+    const Lean* l = nullptr;
+    for (const Lean& c : leans) if (c.item == p.item) l = &c;
+    if (!l) return false;
+
+    glm::vec3 center = leanFocus(index);
+    float s = std::max(p.itemScale, 0.3f);   // 배치 창에서 키웠으면 그만큼 멀리
+
+    // 보는 방향: 전시품 정면(배치 회전 0도 = +Z). 플레이어가 뒤쪽에 있으면 플레이어 쪽에서
+    float yr = glm::radians(p.yawDeg);
+    glm::vec3 front(std::sin(yr), 0.0f, std::cos(yr));
+    glm::vec3 toPlayer(player.position.x - center.x, 0.0f, player.position.z - center.z);
+    float lenP = glm::length(toPlayer);
+    toPlayer = (lenP > 1e-4f) ? toPlayer / lenP : front;
+    glm::vec3 dir = (glm::dot(front, toPlayer) > 0.0f) ? glm::normalize(front * 0.7f + toPlayer * 0.3f) : toPlayer;
+
+    eye = center + dir * (l->dist * s) + glm::vec3(0.0f, l->height * s, 0.0f);
+    glm::vec3 to = center - eye;
+    yaw = glm::degrees(std::atan2(to.z, to.x));
+    pitch = glm::degrees(std::atan2(to.y, glm::length(glm::vec2(to.x, to.z))));
+    return true;
+}
+
+void Scene::updateView(const Camera& player, bool playerMoved, float dt)
+{
+    // WASD 로 움직이거나, 전시품이 멈췄거나, 기능을 껐으면 일어섬
+    if (m_leanIndex >= 0 && (playerMoved || !leanEnabled || !m_layout[m_leanIndex].item->isPlaying()))
+        m_leanIndex = -1;
+    if (m_leanIndex >= 0) leanPose(m_leanIndex, player, m_leanEye, m_leanYaw, m_leanPitch);
+
+    // 약 0.8초에 걸쳐 숙이고 / 일어섬
+    float target = (m_leanIndex >= 0) ? 1.0f : 0.0f;
+    float step = dt / 0.8f;
+    m_leanBlend = (m_leanBlend < target) ? std::min(target, m_leanBlend + step) : std::max(target, m_leanBlend - step);
+    float w = m_leanBlend * m_leanBlend * (3.0f - 2.0f * m_leanBlend);   // smoothstep: 천천히 시작해서 천천히 멈춤
+
+    m_view = player;
+    if (w <= 0.0f) { updateCord(); return; }
+    m_view.position = glm::mix(player.position, m_leanEye, w);
+    float dyaw = std::fmod(m_leanYaw - player.yaw + 540.0f, 360.0f) - 180.0f;   // 가까운 쪽으로 돌기
+    m_view.yaw = player.yaw + dyaw * w;
+    m_view.pitch = glm::mix(player.pitch, m_leanPitch, w);
+    updateCord();   // 손에 든 수화기 줄은 시야(왼손 위치)를 따라감
 }
 
 void Scene::drawAimHud(const Camera& camera, bool cursorCaptured) const
@@ -143,29 +439,63 @@ void Scene::drawAimHud(const Camera& camera, bool cursorCaptured) const
     // 시점 조작 중일 때만: 화면 가운데 조준점 + 조준한 대상 안내 문구
     if (!cursorCaptured) return;
     ImDrawList* dl = ImGui::GetForegroundDrawList();
+    // 게임 안 안내 글씨는 크게: UI 가 만들어 둔 큰 글꼴(1번, 기본의 3배). 없으면 기본 글꼴을 3배로
+    ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+    ImFont* font = (atlas->Fonts.Size > 1) ? atlas->Fonts[1] : ImGui::GetFont();
+    const float fs = 13.0f * 3.0f;
+    const float k = fs / 13.0f;   // 조준점 크기도 같이 키움
+    auto textSize = [&](const char* s) { return font->CalcTextSizeA(fs, FLT_MAX, 0.0f, s); };
+    auto text = [&](ImVec2 p, ImU32 col, const char* s) { dl->AddText(font, fs, p, col, s); };
     const ImVec2 c(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f);
+
+    // 전화 거는 중: 화면 아래쪽에 번호 입력 안내
+    if (m_phonePhase == PhonePhase::Dialing || m_phonePhase == PhonePhase::Calling) {
+        char line1[64], line2[96];
+        if (m_phonePhase == PhonePhase::Dialing) {
+            std::string shown;
+            for (int k = 0; k < kMaxDigits; ++k) { shown += (k < int(m_dialDigits.size())) ? m_dialDigits[k] : '_'; shown += ' '; }
+            std::snprintf(line1, sizeof(line1), "Dial:  %s", shown.c_str());
+            std::snprintf(line2, sizeof(line2), "[0-9] number (up to %d)   [Enter] call   [E] hang up", kMaxDigits);
+        } else {
+            std::snprintf(line1, sizeof(line1), "Calling %s ...", m_dialDigits.c_str());
+            std::snprintf(line2, sizeof(line2), "[E] hang up");
+        }
+        const char* lines[2] = { line1, line2 };
+        float y = ImGui::GetIO().DisplaySize.y * 0.70f;
+        for (const char* s : lines) {
+            ImVec2 sz = textSize(s);
+            ImVec2 pos(c.x - sz.x * 0.5f, y);
+            dl->AddRectFilled(ImVec2(pos.x - 8 * k, pos.y - 3 * k), ImVec2(pos.x + sz.x + 8 * k, pos.y + sz.y + 3 * k), IM_COL32(0, 0, 0, 140), 4.0f * k);
+            text(pos, IM_COL32(237, 229, 214, 240), s);
+            y += sz.y + 10.0f * k;
+        }
+    }
 
     int i = aimTarget(camera);
     if (i < 0) {
-        dl->AddCircleFilled(c, 2.5f, IM_COL32(230, 230, 230, 150));   // 평소: 작은 점
+        dl->AddCircleFilled(c, 2.5f * k * 0.6f, IM_COL32(230, 230, 230, 150));   // 평소: 작은 점
         return;
     }
-    dl->AddCircle(c, 7.0f, IM_COL32(226, 169, 59, 230), 20, 2.0f);   // 조준 중: 호박색 고리
-    dl->AddCircleFilled(c, 2.5f, IM_COL32(226, 169, 59, 230));
+    dl->AddCircle(c, 7.0f * k * 0.6f, IM_COL32(226, 169, 59, 230), 24, 2.0f * k * 0.6f);   // 조준 중: 호박색 고리
+    dl->AddCircleFilled(c, 2.5f * k * 0.6f, IM_COL32(226, 169, 59, 230));
 
     const Placement& p = m_layout[i];
-    char text[128];
+    // 전화 거는 중엔 아래쪽 다이얼 안내에 [E] hang up 이 있으니 가운데 문구는 생략 (다이얼을 가리지 않게)
+    if (p.item == &m_phone && (m_phonePhase == PhonePhase::Dialing || m_phonePhase == PhonePhase::Calling)) return;
+    char label[128];
     if (p.item == &m_flashlightModel)
-        std::snprintf(text, sizeof(text), "[E] Pick up flashlight");
+        std::snprintf(label, sizeof(label), "[E] Pick up flashlight");
     else if (!p.item->hasMovingParts())
-        std::snprintf(text, sizeof(text), "[E] %s", shortLabel(p.label));   // 애니메이션은 13·14주차
+        std::snprintf(label, sizeof(label), "[E] %s", shortLabel(p.label));   // 움직이는 부품이 없는 모델
+    else if (p.item == &m_phone)
+        std::snprintf(label, sizeof(label), "[E] %s - %s", shortLabel(p.label), p.item->isPlaying() ? "hang up" : "call");
     else
-        std::snprintf(text, sizeof(text), "[E] %s - %s", shortLabel(p.label), p.item->isPlaying() ? "stop" : "play");
+        std::snprintf(label, sizeof(label), "[E] %s - %s", shortLabel(p.label), p.item->isPlaying() ? "stop" : "play");
 
-    ImVec2 size = ImGui::CalcTextSize(text);
-    ImVec2 pos(c.x - size.x * 0.5f, c.y + 18.0f);
-    dl->AddText(ImVec2(pos.x + 1, pos.y + 1), IM_COL32(0, 0, 0, 200), text);   // 그림자
-    dl->AddText(pos, IM_COL32(237, 229, 214, 240), text);
+    ImVec2 size = textSize(label);
+    ImVec2 pos(c.x - size.x * 0.5f, c.y + 18.0f * k * 0.6f);
+    text(ImVec2(pos.x + 2, pos.y + 2), IM_COL32(0, 0, 0, 200), label);   // 그림자
+    text(pos, IM_COL32(237, 229, 214, 240), label);
 }
 
 void Scene::drawGeometry(Shader& shader, bool bindMaterials)
@@ -176,11 +506,32 @@ void Scene::drawGeometry(Shader& shader, bool bindMaterials)
     for (const Model* m : m_allModels) m->draw(shader, bindMaterials);
     // 바닥 손전등은 주우면(디버그 버튼으로 받아도) 안 그림
     if (m_flashlightOnFloor && !m_flashlight.isOwned()) m_flashlightModel.draw(shader, bindMaterials);
+
+    // (B) 손에 든 수화기 줄
+    if (m_cordActive && m_cordMesh) {
+        shader.setMat4("uModel", m_cordModel);
+        shader.setMat3("uNormalMatrix", glm::transpose(glm::inverse(glm::mat3(m_cordModel))));
+        if (bindMaterials) {
+            m_cordDiffuse.bind(0); shader.setInt("uMaterial.diffuseMap", 0);
+            m_cordRough.bind(1);   shader.setInt("uMaterial.roughnessMap", 1);
+            m_cordNormal.bind(2);  shader.setInt("uMaterial.normalMap", 2);
+            shader.setVec3("uMaterial.tint", glm::vec3(1.0f));
+        }
+        m_cordMesh->draw();
+    }
 }
 
 void Scene::updateLights(const Camera& camera, float dt)
 {
-    m_flashlight.update(camera);
+    // (B) 숙여서 볼 때: 손전등은 눈 오른쪽 아래(12cm)에 달려 있어서 가까이서는 빛이 화면 한쪽으로 치우침
+    //     → 숙인 만큼 손전등을 눈 위치로 옮겨서 빛이 화면 가운데(시선 방향)로 가게 함
+    //       (A의 Flashlight 는 그대로 두고, 넘겨주는 카메라 위치만 그만큼 반대로 옮김)
+    Camera lightCam = camera;
+    if (m_leanBlend > 0.0f) {
+        float w = m_leanBlend * m_leanBlend * (3.0f - 2.0f * m_leanBlend);
+        lightCam.position -= (camera.right() * 0.12f + glm::vec3(0.0f, -0.12f, 0.0f)) * w;
+    }
+    m_flashlight.update(lightCam);
     m_corridorBulb.update(dt);
 }
 

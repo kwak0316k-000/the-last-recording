@@ -213,6 +213,8 @@ void Scene::drawLayoutWindow(Camera& camera)
         changed = true;
     }
     if (!m_layoutStatus.empty()) ImGui::TextUnformatted(m_layoutStatus.c_str());
+    ImGui::Separator();
+    ImGui::Checkbox("Lean in when playing (phone, music box, cassette)", &leanEnabled);
 
     if (changed) {
         applyLayout();
