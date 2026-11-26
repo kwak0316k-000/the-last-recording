@@ -191,6 +191,9 @@ void Scene::render(const Camera& camera, float aspect, const LightingSettings& l
     s.setMat4("uView", camera.view());
     s.setMat4("uProj", camera.projection(aspect));
     s.setVec3("uViewPos", camera.position);
+    // (B, 13주차) Normal mapping on/off
+    s.setInt("uUseNormalMap", lighting.normalMapping ? 1 : 0);
+    s.setFloat("uNormalStrength", lighting.normalStrength);
 
     // ---- 조명 모드에 따라 환경광·방향광 결정 ----
     glm::vec3 ambient(0.0f);

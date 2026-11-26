@@ -29,6 +29,10 @@ struct LightingSettings {
     float debugAmbient = 0.45f;
     DirLight debugDirLight{ true, { -0.3f, -1.0f, -0.5f }, { 1.0f, 0.95f, 0.85f }, 0.7f };
 
+    // (B, 13주차) Normal mapping: 노멀 맵으로 표면 요철을 빛에 반영
+    bool normalMapping = true;
+    float normalStrength = 1.0f;        // 0 = 평평, 1 = 원래 세기, 2 = 과장 (발표 비교용)
+
     // 이후 효과 on/off 자리 (아직 동작 없음)
     bool shadowsEnabled = false;        // TODO(13주차): shadow mapping
     bool postProcessEnabled = false;    // TODO(14주차): 필름 그레인·비네팅

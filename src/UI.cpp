@@ -114,7 +114,12 @@ bool UI::drawDebugWindow(Camera& camera, LightingSettings& lighting, Scene& scen
     }
 
     // ---------------- 효과 (이후 주차) ----------------
-    if (ImGui::CollapsingHeader("Effects")) {
+    if (ImGui::CollapsingHeader("Effects", ImGuiTreeNodeFlags_DefaultOpen)) {
+        // (B, 13주차) Normal mapping
+        ImGui::Checkbox("Normal mapping", &lighting.normalMapping);
+        ImGui::BeginDisabled(!lighting.normalMapping);
+        ImGui::SliderFloat("Normal strength", &lighting.normalStrength, 0.0f, 2.0f, "%.2f");
+        ImGui::EndDisabled();
         ImGui::BeginDisabled(); // 아직 구현 전이라 회색으로 표시만
         ImGui::Checkbox("Shadows (week 13)", &lighting.shadowsEnabled);
         ImGui::Checkbox("Post-processing (week 14)", &lighting.postProcessEnabled);

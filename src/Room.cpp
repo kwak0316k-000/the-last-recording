@@ -123,7 +123,11 @@ bool Room::build()
     m_walls.roughness.loadFromFile("assets/textures/decrepit_wallpaper_rough_1k.jpg", { 1.0f, 1.0f, 1.0f });
     m_floor.roughness.loadFromFile("assets/textures/old_wood_floor_rough_1k.jpg", { 1.0f, 1.0f, 1.0f });
     m_ceiling.roughness.loadFromFile("assets/textures/ceiling_interior_rough_1k.jpg", { 1.0f, 1.0f, 1.0f });
-    // TODO(B, 13주차): normal 맵 로드
+    // 노멀 맵 (13주차 B): Poly Haven 의 "Normal (GL)" 맵. 없으면 (0.5, 0.5, 1) = 평평 → 노멀 매핑 효과 없음
+    const glm::vec3 flatNormal(0.5f, 0.5f, 1.0f);
+    m_walls.normal.loadFromFile("assets/textures/decrepit_wallpaper_nor_gl_1k.jpg", flatNormal);
+    m_floor.normal.loadFromFile("assets/textures/old_wood_floor_nor_gl_1k.jpg", flatNormal);
+    m_ceiling.normal.loadFromFile("assets/textures/ceiling_interior_nor_gl_1k.jpg", flatNormal);
 
     // ---------------- 걸을 수 있는 영역 (충돌) ----------------
     // 각 공간을 플레이어 반지름만큼 안쪽으로 줄인 사각형들의 합집합
@@ -154,6 +158,9 @@ void Room::draw(Shader& shader, bool bindMaterials) const
             // 안 묶으면 직전에 그린 모델의 거칠기 텍스처가 남아 있어서 바닥이 엉뚱하게 번들거림
             s->roughness.bind(1);
             shader.setInt("uMaterial.roughnessMap", 1);
+            // 유닛 2(노멀 맵)도 같은 이유로 방 것을 묶는다 (13주차 B)
+            s->normal.bind(2);
+            shader.setInt("uMaterial.normalMap", 2);
             shader.setVec3("uMaterial.tint", s->tint);
         }
         s->mesh->draw();

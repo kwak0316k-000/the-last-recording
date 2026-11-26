@@ -12,6 +12,8 @@
 
 namespace {
 constexpr float kRoughDefault = 0.8f; // 거칠기 맵이 없는 재질의 기본 거칠기 (0 = 매끈, 1 = 거침)
+// 노멀 맵이 없는 재질: (0.5, 0.5, 1) = 접선 공간에서 똑바로 위 → 원래 법선 그대로
+const glm::vec3 kFlatNormal(0.5f, 0.5f, 1.0f);
 }
 
 std::shared_ptr<Texture> Model::texture(const std::string& path, const glm::vec3& fallback)
@@ -59,11 +61,12 @@ bool Model::load(const std::string& dir)
                 kd = m.kd;
                 if (!m.diffuseMap.empty()) sub.diffuse = texture(m.diffuseMap, kd);
                 if (!m.roughnessMap.empty()) sub.roughness = texture(m.roughnessMap, glm::vec3(kRoughDefault));
-                // TODO(B, 13주차): m.normalMap 로드 → Normal mapping
+                if (!m.normalMap.empty()) sub.normal = texture(m.normalMap, kFlatNormal);
             }
             if (!sub.diffuse) sub.diffuse = texture("", kd);  // 텍스처 없는 재질 → kd 단색
             // 거칠기 맵이 없으면 꽤 거친(광택 거의 없는) 단색으로
             if (!sub.roughness) sub.roughness = texture("", glm::vec3(kRoughDefault));
+            if (!sub.normal) sub.normal = texture("", kFlatNormal);   // 노멀 맵 없음 → 평평
             part.subs.push_back(std::move(sub));
         }
 
@@ -115,6 +118,8 @@ void Model::draw(Shader& shader, bool bindMaterials) const
                 shader.setInt("uMaterial.diffuseMap", 0);
                 s.roughness->bind(1);
                 shader.setInt("uMaterial.roughnessMap", 1); // 셰이더에 아직 없으면 무시됨 (A 12주차)
+                s.normal->bind(2);
+                shader.setInt("uMaterial.normalMap", 2);
                 shader.setVec3("uMaterial.tint", s.tint);
             }
             s.mesh->draw();

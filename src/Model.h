@@ -48,6 +48,7 @@ private:
         std::unique_ptr<Mesh> mesh;
         std::shared_ptr<Texture> diffuse;     // 텍스처 유닛 0: uMaterial.diffuseMap
         std::shared_ptr<Texture> roughness;   // 텍스처 유닛 1: uMaterial.roughnessMap (G = 거칠기)
+        std::shared_ptr<Texture> normal;      // 텍스처 유닛 2: uMaterial.normalMap (13주차 Normal mapping)
         glm::vec3 tint{ 1.0f };
     };
     struct Part {

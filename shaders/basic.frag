@@ -1,5 +1,6 @@
 #version 330 core
 // Week 12: Blinn-Phong with multiple lights
+// Week 13 (B): normal mapping (normal map on texture unit 2, TBN from vertex tangent)
 //   - 1 directional light, up to MAX_POINT_LIGHTS point lights, 1 spot light (flashlight)
 //   - specular strength / shininess come from the roughness map (G channel, texture unit 1)
 // Keep this file ASCII-only: some GPU drivers reject non-ASCII characters.
@@ -18,7 +19,7 @@ struct Material {
     sampler2D diffuseMap;   // texture unit 0
     sampler2D roughnessMap; // texture unit 1, G channel: 0 = smooth, 1 = rough
     vec3 tint;              // multiplied with texture color
-    // TODO(B, week 13): sampler2D normalMap;
+    sampler2D normalMap;    // texture unit 2, tangent-space normal (OpenGL convention, +Y up)
 };
 
 struct DirLight {
@@ -47,6 +48,8 @@ struct SpotLight {
 uniform Material uMaterial;
 uniform vec3 uAmbient;   // ambient (color * strength)
 uniform vec3 uViewPos;   // camera position (for specular)
+uniform bool uUseNormalMap;      // ImGui toggle (Debug > Effects)
+uniform float uNormalStrength;   // 0 = flat, 1 = as authored, >1 = exaggerated
 
 uniform DirLight uDirLight;
 uniform PointLight uPointLights[MAX_POINT_LIGHTS];
@@ -70,11 +73,36 @@ float attenuate(vec3 att, float d)
     return 1.0 / (att.x + att.y * d + att.z * d * d);
 }
 
+// Normal mapping: bend the surface normal N with the normal map.
+//   T = tangent (direction of increasing u), B = bitangent (direction of increasing v), N = normal
+//   The map stores a direction in this TBN space; TBN * n moves it to world space.
+//   B is cross(N, T); its sign comes from screen-space UV derivatives so that
+//   mirrored UVs (common in downloaded models) are not lit upside down.
+vec3 applyNormalMap(vec3 N)
+{
+    vec3 T = vTangent - N * dot(N, vTangent);   // keep T perpendicular to N (Gram-Schmidt)
+    if (dot(T, T) < 1e-8) return N;              // no usable tangent
+    T = normalize(T);
+    vec3 B = cross(N, T);
+
+    // actual direction of +v on screen
+    vec3 dp1 = dFdx(vWorldPos), dp2 = dFdy(vWorldPos);
+    vec2 duv1 = dFdx(vUV), duv2 = dFdy(vUV);
+    vec3 dpdv = dp2 * duv1.x - dp1 * duv2.x;
+    float det = duv1.x * duv2.y - duv2.x * duv1.y;
+    if (dot(dpdv, B) * det < 0.0) B = -B;
+
+    vec3 n = texture(uMaterial.normalMap, vUV).rgb * 2.0 - 1.0; // [0,1] -> [-1,1]
+    n.xy *= uNormalStrength;
+    return normalize(mat3(T, B, N) * n);
+}
+
 void main()
 {
     vec3 albedo = texture(uMaterial.diffuseMap, vUV).rgb * uMaterial.tint;
     vec3 N = normalize(vNormal);
     if (!gl_FrontFacing) N = -N;   // double-sided exhibit models (culling disabled for them)
+    if (uUseNormalMap) N = applyNormalMap(N);
     vec3 V = normalize(uViewPos - vWorldPos);
 
     // roughness -> highlight shape: smooth = small sharp strong highlight, rough = wide weak one
