@@ -143,8 +143,14 @@ bool UI::drawDebugWindow(Camera& camera, LightingSettings& lighting, Scene& scen
         ImGui::Checkbox("Flashlight shadows", &lighting.shadowsEnabled);
         ImGui::SliderFloat("Bias min", &lighting.shadowBiasMin, 0.0f, 0.005f, "%.4f");
         ImGui::SliderFloat("Bias max", &lighting.shadowBiasMax, 0.0f, 0.02f, "%.4f");
-        ImGui::SliderInt("PCF radius", &lighting.pcfRadius, 0, 3);
-        ImGui::SameLine(); ImGui::TextDisabled("(%dx%d)", lighting.pcfRadius * 2 + 1, lighting.pcfRadius * 2 + 1);
+        ImGui::SliderFloat("Shadow strength", &lighting.shadowStrength, 0.0f, 1.0f, "%.2f");
+        ImGui::Checkbox("Soft shadows (PCSS)", &lighting.softShadows);
+        if (lighting.softShadows) {
+            ImGui::SliderFloat("Light size", &lighting.lightSize, 0.005f, 0.15f, "%.3f");
+        } else {
+            ImGui::SliderInt("PCF radius", &lighting.pcfRadius, 0, 3);
+            ImGui::SameLine(); ImGui::TextDisabled("(%dx%d)", lighting.pcfRadius * 2 + 1, lighting.pcfRadius * 2 + 1);
+        }
         const int sizes[] = { 1024, 2048, 4096 };
         const char* sizeNames[] = { "1024", "2048", "4096" };
         int sizeIdx = lighting.shadowMapSize >= 4096 ? 2 : (lighting.shadowMapSize >= 2048 ? 1 : 0);

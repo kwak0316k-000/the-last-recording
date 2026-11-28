@@ -39,7 +39,10 @@ struct LightingSettings {
     bool shadowsEnabled = true;
     float shadowBiasMin = 0.0005f;  // 빛을 정면으로 받는 면의 bias
     float shadowBiasMax = 0.005f;   // 비스듬한 면의 bias (기울기에 비례해서 키움 → shadow acne 방지)
-    int pcfRadius = 1;              // 0 = 딱딱한 그림자, 1 = 3x3, 2 = 5x5 (부드러운 가장자리)
+    int pcfRadius = 1;              // 0 = 딱딱한 그림자, 1 = 3x3, 2 = 5x5 (부드러운 가장자리) — PCSS 끌 때 사용
+    bool softShadows = true;        // PCSS: 물체에 닿는 곳은 선명, 멀어질수록 넓고 흐린 그림자 (실제 그림자처럼)
+    float lightSize = 0.015f;       // 손전등 발광부 크기 (실제 손전등 약 3cm 기준). 클수록 그림자가 더 흐려짐
+    float shadowStrength = 0.85f;   // 그림자 진하기 (1 = 새까맣게, 실제로는 반사광 때문에 완전히 검지 않음)
     int shadowMapSize = 2048;       // 그림자 맵 해상도 (클수록 선명, 느림)
 
     // 이후 효과 on/off 자리 (아직 동작 없음)

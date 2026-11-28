@@ -599,6 +599,11 @@ void Scene::render(const Camera& camera, float aspect, const LightingSettings& l
     s.setFloat("uShadowBiasMin", lighting.shadowBiasMin);
     s.setFloat("uShadowBiasMax", lighting.shadowBiasMax);
     s.setInt("uPcfRadius", lighting.pcfRadius);
+    s.setBool("uSoftShadows", lighting.softShadows);
+    s.setFloat("uLightSize", lighting.lightSize);
+    s.setFloat("uShadowStrength", lighting.shadowStrength);
+    s.setFloat("uShadowNear", Flashlight::kShadowNear);
+    s.setFloat("uShadowFar", Flashlight::kShadowFar);
     s.setInt("uShadowMap", kShadowUnit);
     if (shadows) m_shadowMap.bindTexture(kShadowUnit);
 

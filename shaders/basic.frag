@@ -62,28 +62,116 @@ uniform sampler2D uShadowMap;
 uniform bool uShadowsEnabled;
 uniform float uShadowBiasMin;  // bias when the surface faces the light
 uniform float uShadowBiasMax;  // bias at grazing angles (slope-scaled, fights shadow acne)
-uniform int uPcfRadius;        // 0 = hard shadow, 1 = 3x3, 2 = 5x5 samples
+uniform int uPcfRadius;        // 0 = hard shadow, 1 = 3x3, 2 = 5x5 samples (used when soft shadows are off)
+uniform bool uSoftShadows;     // PCSS: sharp near the contact point, softer farther from the object
+uniform float uLightSize;      // flashlight size in shadow-map UV units (bigger = softer penumbra)
+uniform float uShadowStrength; // 0 = no shadow, 1 = pitch black (real shadows are never fully black)
+uniform float uShadowNear;     // flashlight projection near / far (to linearize depth)
+uniform float uShadowFar;
+
+// 16-point Poisson disk: well-spread sample offsets inside a unit circle
+const vec2 POISSON[16] = vec2[16](
+    vec2(-0.94201624, -0.39906216), vec2( 0.94558609, -0.76890725),
+    vec2(-0.09418410, -0.92938870), vec2( 0.34495938,  0.29387760),
+    vec2(-0.91588581,  0.45771432), vec2(-0.81544232, -0.87912464),
+    vec2(-0.38277543,  0.27676845), vec2( 0.97484398,  0.75648379),
+    vec2( 0.44323325, -0.97511554), vec2( 0.53742981, -0.47373420),
+    vec2(-0.26496911, -0.41893023), vec2( 0.79197514,  0.19090188),
+    vec2(-0.24188840,  0.99706507), vec2(-0.81409955,  0.91437590),
+    vec2( 0.19984126,  0.78641367), vec2( 0.14383161, -0.14100790));
+
+// shadow-map depth [0,1] -> distance from the flashlight (perspective depth is not linear)
+float linearDepth(float d)
+{
+    float z = d * 2.0 - 1.0;
+    return 2.0 * uShadowNear * uShadowFar / (uShadowFar + uShadowNear - z * (uShadowFar - uShadowNear));
+}
+
+// rotate the Poisson disk per pixel so the 16 samples do not form visible bands
+mat2 randomRotation()
+{
+    float a = 6.2831853 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    float c = cos(a), s = sin(a);
+    return mat2(c, s, -s, c);
+}
+
+// Shadow-map coordinates of this pixel and how its depth changes across the map.
+// Computed at the top of main(): screen-space derivatives (dFdx/dFdy) are only valid
+// outside branches that differ per pixel.
+vec3 gShadowCoord;   // xy = shadow-map UV, z = depth seen from the flashlight
+vec2 gDepthSlope;    // d(depth)/d(uv): the receiver surface is tilted relative to the light
+
+void prepareShadowCoord()
+{
+    vec3 p = vLightSpacePos.xyz / vLightSpacePos.w; // perspective divide (spot light uses perspective)
+    gShadowCoord = p * 0.5 + 0.5;                   // [-1,1] -> [0,1] texture / depth range
+    // receiver-plane depth bias: solve depth slope per uv from screen-space derivatives
+    vec3 dx = dFdx(gShadowCoord), dy = dFdy(gShadowCoord);
+    float det = dx.x * dy.y - dx.y * dy.x;
+    gDepthSlope = (abs(det) > 1e-12)
+        ? vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det
+        : vec2(0.0);
+}
+
+// depth to compare against when sampling at offset 'o' from this pixel:
+// follow the receiver's own slope so a tilted wall/floor does not shadow itself
+float receiverDepth(float zRef, vec2 o)
+{
+    return zRef + clamp(dot(gDepthSlope, o), -0.01, 0.01);
+}
 
 // 1.0 = lit by the flashlight, 0.0 = fully in shadow
 float flashlightShadow(vec3 N, vec3 L)
 {
     if (!uShadowsEnabled) return 1.0;
-    vec3 p = vLightSpacePos.xyz / vLightSpacePos.w; // perspective divide (spot light uses perspective)
-    p = p * 0.5 + 0.5;                              // [-1,1] -> [0,1] texture / depth range
+    vec3 p = gShadowCoord;
     if (p.z > 1.0) return 1.0;                      // beyond the far plane: no shadow
 
     float bias = max(uShadowBiasMax * (1.0 - dot(N, L)), uShadowBiasMin);
+    float zRef = p.z - bias;
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0));
     float lit = 0.0;
-    int count = 0;
-    // PCF: compare with neighbouring texels and average -> soft shadow edge
-    for (int x = -uPcfRadius; x <= uPcfRadius; ++x)
-        for (int y = -uPcfRadius; y <= uPcfRadius; ++y) {
-            float closest = texture(uShadowMap, p.xy + vec2(x, y) * texel).r;
-            lit += (p.z - bias > closest) ? 0.0 : 1.0;
-            ++count;
+
+    if (uSoftShadows) {
+        // PCSS (percentage-closer soft shadows)
+        mat2 rot = randomRotation();
+        float receiver = linearDepth(p.z);
+        // 1) blocker search: average distance of the things that block the light around this pixel
+        float searchRadius = uLightSize * (receiver - uShadowNear) / receiver;
+        float blockerSum = 0.0;
+        int blockers = 0;
+        for (int i = 0; i < 16; ++i) {
+            vec2 o = rot * POISSON[i] * searchRadius;
+            float d = texture(uShadowMap, p.xy + o).r;
+            if (d < receiverDepth(zRef, o)) { blockerSum += linearDepth(d); ++blockers; }
         }
-    return lit / float(count);
+        if (blockers == 0) return 1.0;               // nothing in front: fully lit
+        float blocker = blockerSum / float(blockers);
+        // 2) penumbra width grows with the gap between blocker and receiver
+        //    (contact point -> sharp, far behind the object -> soft and wide)
+        float penumbra = (receiver - blocker) / blocker * uLightSize;
+        penumbra = max(penumbra, texel.x * 1.5);
+        // 3) PCF with that width
+        for (int i = 0; i < 16; ++i) {
+            vec2 o = rot * POISSON[i] * penumbra;
+            float d = texture(uShadowMap, p.xy + o).r;
+            lit += (receiverDepth(zRef, o) > d) ? 0.0 : 1.0;
+        }
+        lit /= 16.0;
+    } else {
+        // PCF: compare with neighbouring texels and average -> soft shadow edge (fixed width)
+        int count = 0;
+        for (int x = -uPcfRadius; x <= uPcfRadius; ++x)
+            for (int y = -uPcfRadius; y <= uPcfRadius; ++y) {
+                vec2 o = vec2(x, y) * texel;
+                float closest = texture(uShadowMap, p.xy + o).r;
+                lit += (receiverDepth(zRef, o) > closest) ? 0.0 : 1.0;
+                ++count;
+            }
+        lit /= float(count);
+    }
+    // bounced light: shadows are dark but not pure black
+    return mix(1.0, lit, uShadowStrength);
 }
 
 // Blinn-Phong for one light.
@@ -127,6 +215,7 @@ vec3 applyNormalMap(vec3 N)
 
 void main()
 {
+    prepareShadowCoord();
     vec3 albedo = texture(uMaterial.diffuseMap, vUV).rgb * uMaterial.tint;
     vec3 N = normalize(vNormal);
     if (!gl_FrontFacing) N = -N;   // double-sided exhibit models (culling disabled for them)

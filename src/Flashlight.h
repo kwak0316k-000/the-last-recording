@@ -75,10 +75,12 @@ public:
     // 그림자용 광원 시점 행렬 = projection * view
     //   - 시야각: 빛의 바깥 원(outerDeg)을 덮도록 2*outer + 여유 5도
     //   - far: 방 전체를 덮을 만큼 (복도 + 전시실 대각선보다 넉넉히)
+    static constexpr float kShadowNear = 0.1f;  // 셰이더에서 깊이를 거리로 바꿀 때도 같은 값 사용
+    static constexpr float kShadowFar = 30.0f;
     glm::mat4 lightSpaceMatrix() const
     {
         float fov = glm::clamp(outerDeg * 2.0f + 5.0f, 10.0f, 170.0f);
-        glm::mat4 proj = glm::perspective(glm::radians(fov), 1.0f, 0.1f, 30.0f);
+        glm::mat4 proj = glm::perspective(glm::radians(fov), 1.0f, kShadowNear, kShadowFar);
         // 빛이 거의 수직(위/아래)을 향하면 up 벡터와 평행해지므로 다른 up 사용
         glm::vec3 up = std::abs(m_direction.y) > 0.99f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
         glm::mat4 view = glm::lookAt(m_position, m_position + m_direction, up);
