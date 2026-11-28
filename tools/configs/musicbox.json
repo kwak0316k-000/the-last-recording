@@ -1,0 +1,97 @@
+{
+  "gltf": "다운받은폴더/scene.gltf",
+  "out": "assets/exhibits/musicbox",
+  "name": "musicbox",
+  "width_m": 0.24,
+  "exclude": [
+    "glass"
+  ],
+  "parts": {
+    "lid": {
+      "nodes": [
+        "Lid"
+      ],
+      "pivot_center_of": [
+        "Hinge",
+        "Hinge1"
+      ],
+      "axis_src": [
+        1,
+        0,
+        0
+      ],
+      "motion": "keys once 0:90 1.4:0"
+    },
+    "drum": {
+      "nodes": [
+        "pCylinder3",
+        "pGear1"
+      ],
+      "pivot_center_of": [
+        "pCylinder3"
+      ],
+      "axis_src": [
+        1,
+        0,
+        0
+      ],
+      "speed": 40
+    },
+    "gear2": {
+      "nodes": [
+        "pGear2"
+      ],
+      "pivot_center_of": [
+        "pGear2"
+      ],
+      "axis_src": [
+        1,
+        0,
+        0
+      ],
+      "speed": 160
+    },
+    "gear3": {
+      "nodes": [
+        "pGear3"
+      ],
+      "pivot_center_of": [
+        "pGear3"
+      ],
+      "axis_src": [
+        1,
+        0,
+        0
+      ],
+      "speed": -70
+    },
+    "gear4": {
+      "nodes": [
+        "pGear4"
+      ],
+      "pivot_center_of": [
+        "pGear4"
+      ],
+      "axis_src": [
+        1,
+        0,
+        0
+      ],
+      "speed": 70
+    },
+    "key": {
+      "nodes": [
+        "Key"
+      ],
+      "pivot_center_of": [
+        "Key_base"
+      ],
+      "axis_src": [
+        1,
+        0,
+        0
+      ],
+      "speed": -60
+    }
+  }
+}

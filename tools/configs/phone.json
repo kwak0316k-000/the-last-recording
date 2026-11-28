@@ -1,0 +1,58 @@
+{
+  "gltf": "다운받은폴더/scene.gltf",
+  "out": "assets/exhibits/phone",
+  "name": "phone",
+  "width_m": 0.24,
+  "exclude": [
+    "tabletop",
+    "BezierCurve.006"
+  ],
+  "parts": {
+    "dial": {
+      "nodes": [
+        "rotary.001"
+      ],
+      "pivot_center_of": [
+        "rotary.001"
+      ],
+      "axis_pca_of": "rotary.001_rotary phone_0",
+      "axis_sign": [
+        0,
+        0.5,
+        1
+      ]
+    },
+    "handset": {
+      "nodes": [
+        "Cylinder.002",
+        "Cylinder.001",
+        "Cylinder.004",
+        "mic cover.001",
+        "earpiece cover.001",
+        "Cylinder",
+        "Cylinder.005",
+        "mic cover",
+        "earpiece cover",
+        "Cylinder.003",
+        "Cylinder.009",
+        "Cylinder.008"
+      ],
+      "pivot_src": [
+        0,
+        0,
+        0
+      ],
+      "motion": "move once 0:0,0,0 0.5:0,0.10,0 1.0:0,0,0"
+    },
+    "cord": {
+      "nodes": [
+        "receiver cord"
+      ],
+      "pivot_src": [
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+newmtl vintage_cabinet_01_a
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/vintage_cabinet_01_a_diff_2k.jpg
+norm textures/vintage_cabinet_01_a_nor_gl_2k.jpg
+map_Bump textures/vintage_cabinet_01_a_nor_gl_2k.jpg
+map_Pr textures/vintage_cabinet_01_a_arm_2k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl vintage_cabinet_01_b
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/vintage_cabinet_01_b_diff_2k.jpg
+norm textures/vintage_cabinet_01_b_nor_gl_2k.jpg
+map_Bump textures/vintage_cabinet_01_b_nor_gl_2k.jpg
+map_Pr textures/vintage_cabinet_01_b_rough_2k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl vintage_cabinet_01_glass
+Kd 0.0300 0.0300 0.0300
+norm textures/vintage_cabinet_01_a_nor_gl_2k.jpg
+map_Bump textures/vintage_cabinet_01_a_nor_gl_2k.jpg
+map_Pr textures/vintage_cabinet_01_a_rough_2k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

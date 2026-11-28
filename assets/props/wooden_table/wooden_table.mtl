@@ -1,0 +1,7 @@
+newmtl WoodenTable_02
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/WoodenTable_02_diff_2k.jpg
+norm textures/WoodenTable_02_nor_gl_2k.jpg
+map_Bump textures/WoodenTable_02_nor_gl_2k.jpg
+map_Pr textures/WoodenTable_02_arm_2k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

@@ -27,9 +27,9 @@ class Shader;
 // 치수 상수 (발표 자료 권장값, 여기만 바꾸면 전체가 따라 바뀜)
 namespace RoomDims {
     // 전시실
-    constexpr float EXHIBIT_W = 14.0f; // X 방향 (가로)
-    constexpr float EXHIBIT_D = 11.0f;  // Z 방향 (세로)
-    constexpr float EXHIBIT_H = 4.5f;
+    constexpr float EXHIBIT_W = 10.0f; // X 방향 (가로)
+    constexpr float EXHIBIT_D = 8.0f;  // Z 방향 (세로)
+    constexpr float EXHIBIT_H = 3.5f;
     // 복도
     constexpr float CORRIDOR_L = 10.0f; // X 방향 길이
     constexpr float CORRIDOR_W = 3.0f; // Z 방향 폭
@@ -70,6 +70,8 @@ private:
     struct Surface {
         std::unique_ptr<Mesh> mesh;
         Texture diffuse;
+        Texture roughness;          // 텍스처 유닛 1 (G 채널 = 거칠기). 모델(B)과 같은 규칙
+        Texture normal;             // 텍스처 유닛 2 (노멀 맵, 13주차 B). 파일이 없으면 평평한 법선
         glm::vec3 tint{ 1.0f };
     };
 

@@ -1,0 +1,7 @@
+{
+  "gltf": "다운받은폴더/scene.gltf",
+  "out": "assets/props/flashlight",
+  "name": "flashlight",
+  "width_m": 0.25,
+  "parts": {}
+}

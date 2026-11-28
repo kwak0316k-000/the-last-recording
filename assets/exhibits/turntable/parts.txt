@@ -1,0 +1,5 @@
+# turntable  height 0.4404 m
+# part  file  pivot_x pivot_y pivot_z  axis_x axis_y axis_z  speed_deg_per_s
+body body.obj 0.00000 0.00000 0.00000 0.0000 0.0000 0.0000 0.0
+disc disc.obj -0.07612 -0.00007 0.07007 0.0000 1.0000 0.0000 -200.0
+tonearm tonearm.obj 0.08463 -0.00007 -0.00468 0.0000 1.0000 0.0000 0.0 keys once 0:0 1.8:-47

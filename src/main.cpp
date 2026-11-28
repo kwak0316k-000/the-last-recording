@@ -23,7 +23,10 @@ struct InputState {
     bool firstMouse = true;      // 캡처 직후 커서 점프로 시점이 튀지 않게
     double lastX = 0.0, lastY = 0.0;
     bool escWasDown = false, tabWasDown = false;
-    bool eWasDown = false;       // (B) E: 가까운 전시품 재생/정지
+    bool eWasDown = false;       // (B) E: 조준한 전시품 재생/정지, 손전등 줍기
+    bool clickWasDown = false;   // (B) 시점 조작 중 왼쪽 클릭: E와 같은 동작
+    bool fWasDown = false;       // (A) F: 손전등 켜기/끄기
+    bool digitWasDown[10] = {}, keypadWasDown[10] = {}, enterWasDown = false, kpEnterWasDown = false; // (B) 전화 다이얼
 };
 
 void setCursorCaptured(GLFWwindow* window, InputState& input, UI& ui, bool captured)
@@ -120,6 +123,7 @@ int main()
         if (dt > 0.1f) dt = 0.1f; // 창 드래그 등으로 멈췄다가 큰 dt가 들어와 벽을 넘지 않게
 
         glfwPollEvents();
+        const bool wasCaptured = input.cursorCaptured; // (B) 커서를 다시 잡는 클릭은 상호작용으로 치지 않기 위해
 
         // --- 마우스 캡처 토글: ESC 또는 Tab ---
         bool escPressed = pressedOnce(window, GLFW_KEY_ESCAPE, input.escWasDown);
@@ -155,16 +159,39 @@ int main()
         }
         camera.move(move, dt, &scene.walkArea());   // (B) 전시품 자리까지 막은 걷기 영역
 
-        // --- (B) 전시품 재생/정지: E 키 (시점 조작 중일 때만) ---
+        // --- (B) 조준한 대상 상호작용: E 키 또는 왼쪽 클릭 (시점 조작 중일 때만) ---
         bool ePressed = pressedOnce(window, GLFW_KEY_E, input.eWasDown);
-        if (ePressed && input.cursorCaptured)
-            scene.interact(camera);
+        bool clickDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+        bool clicked = clickDown && !input.clickWasDown && wasCaptured;
+        input.clickWasDown = clickDown;
+        if ((ePressed || clicked) && input.cursorCaptured)
+            scene.interact(scene.view());   // (B) 숙여서 보는 중이면 숙인 시선 기준
+        // --- (B) 전화 다이얼: 수화기를 든 동안 숫자 키(위쪽 줄·키패드) / Enter ---
+        for (int d = 0; d < 10; ++d) {
+            bool top = pressedOnce(window, GLFW_KEY_0 + d, input.digitWasDown[d]);
+            bool pad = pressedOnce(window, GLFW_KEY_KP_0 + d, input.keypadWasDown[d]);
+            if ((top || pad) && input.cursorCaptured && scene.phoneWantsDigits()) scene.phoneKey(char('0' + d));
+        }
+        bool enter = pressedOnce(window, GLFW_KEY_ENTER, input.enterWasDown);
+        bool kpEnter = pressedOnce(window, GLFW_KEY_KP_ENTER, input.kpEnterWasDown);
+        if ((enter || kpEnter) && input.cursorCaptured && scene.phoneWantsDigits()) scene.phoneKey('\n');
         scene.update(dt);
+        // (B) 숙여서 보기: 전화기·오르골·카세트 재생 중엔 시야가 전시품 앞으로 (WASD 로 움직이면 일어섬)
+        scene.updateView(camera, move.forward || move.back || move.left || move.right, dt);
+        const Camera& view = scene.view();
+
+        // --- (A) 손전등 켜기/끄기: F 키 (주운 뒤에만 동작) ---
+        bool fPressed = pressedOnce(window, GLFW_KEY_F, input.fWasDown);
+        if (fPressed && input.cursorCaptured)
+            scene.flashlight().toggle();
+        scene.updateLights(view, dt); // 손전등이 시선을 따라가고, 복도 전구가 깜빡임 (B: 숙인 시선 포함)
 
         // --- UI ---
         ui.beginFrame();
-        if (ui.drawDebugWindow(camera, lighting, input.cursorCaptured))
+        if (ui.drawDebugWindow(camera, lighting, scene, input.cursorCaptured))
             camera.placeAt(spawn.x, spawn.y, scene.room().spawnYaw());
+        scene.drawLayoutWindow(camera); // (B) 배치 편집 창
+        scene.drawAimHud(view, input.cursorCaptured); // (B) 조준점 + 대상 안내
 
         // --- 렌더링 ---
         int fbW, fbH;
@@ -174,7 +201,7 @@ int main()
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         if (fbW > 0 && fbH > 0) // 최소화 상태에서는 aspect 계산 불가
-            scene.render(camera, static_cast<float>(fbW) / fbH, lighting);
+            scene.render(view, static_cast<float>(fbW) / fbH, lighting);   // (B) 숙인 시선으로 그림
 
         ui.endFrame();
         glfwSwapBuffers(window);

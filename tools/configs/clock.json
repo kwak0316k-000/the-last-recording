@@ -1,0 +1,119 @@
+{
+  "gltf": "다운받은폴더/scene.gltf",
+  "out": "assets/exhibits/clock",
+  "name": "clock",
+  "height_m": 2.1,
+  "exclude": [
+    "Glass"
+  ],
+  "parts": {
+    "pendulum": {
+      "pick": [
+        {
+          "node": "ClockCase_ClockCase_0",
+          "boxes": [
+            [
+              [
+                -1,
+                52.5,
+                -13
+              ],
+              [
+                3.5,
+                78.5,
+                13
+              ]
+            ],
+            [
+              [
+                0.4,
+                74,
+                -1
+              ],
+              [
+                2.3,
+                154,
+                1
+              ]
+            ]
+          ]
+        }
+      ],
+      "pivot_src": [
+        1.35,
+        153.6,
+        0
+      ],
+      "axis_src": [
+        1,
+        0,
+        0
+      ],
+      "motion": "swing 4 2.0"
+    },
+    "minute_hand": {
+      "pick": [
+        {
+          "node": "Clockface_Clockface_0",
+          "boxes": [
+            [
+              [
+                17.3,
+                174.5,
+                -20.5
+              ],
+              [
+                17.5,
+                178.5,
+                1.7
+              ]
+            ]
+          ]
+        }
+      ],
+      "pivot_src": [
+        17.15,
+        176.55,
+        0.05
+      ],
+      "axis_src": [
+        -1,
+        0,
+        0
+      ],
+      "speed": 30
+    },
+    "hour_hand": {
+      "pick": [
+        {
+          "node": "Clockface_Clockface_0",
+          "boxes": [
+            [
+              [
+                17.5,
+                174.9,
+                -1.5
+              ],
+              [
+                17.7,
+                185.6,
+                10.6
+              ]
+            ]
+          ]
+        }
+      ],
+      "pivot_src": [
+        17.15,
+        176.55,
+        0.05
+      ],
+      "axis_src": [
+        -1,
+        0,
+        0
+      ],
+      "speed": 2.5
+    }
+  }
+}

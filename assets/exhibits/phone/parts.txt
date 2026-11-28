@@ -1,0 +1,6 @@
+# phone  height 0.1702 m
+# part  file  pivot_x pivot_y pivot_z  axis_x axis_y axis_z  speed_deg_per_s
+body body.obj 0.00000 0.00000 0.00000 0.0000 0.0000 0.0000 0.0
+cord cord.obj 0.02340 -0.00001 -0.01678 0.0000 0.0000 0.0000 0.0
+handset handset.obj 0.02340 -0.00001 -0.01678 0.0000 0.0000 0.0000 0.0 move once 0:0,0,0 0.5:0,0.10,0 1.0:0,0,0   # 0~0.5 들기, 0.5~1.0 내려놓기 (Scene 이 시간을 넘김)
+dial dial.obj 0.02340 0.06057 0.05131 0.0047 0.6969 0.7172 0.0   # 각도는 Scene 이 입력한 숫자에 맞춰 직접 정함

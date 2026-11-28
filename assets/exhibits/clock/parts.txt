@@ -1,0 +1,6 @@
+# clock  height 2.1000 m
+# part  file  pivot_x pivot_y pivot_z  axis_x axis_y axis_z  speed_deg_per_s
+body body.obj 0.00000 0.00000 0.00000 0.0000 0.0000 0.0000 0.0
+pendulum pendulum.obj 0.01077 1.22523 0.00000 1.0000 0.0000 0.0000 0.0 swing 4 2.0
+minute_hand minute_hand.obj 0.13680 1.40830 0.00040 -1.0000 0.0000 0.0000 30.0
+hour_hand hour_hand.obj 0.13680 1.40830 0.00040 -1.0000 0.0000 0.0000 2.5

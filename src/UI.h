@@ -1,10 +1,11 @@
 ﻿#pragma once
 // ImGui UI (A)
-// 11주차: 디버그 창 (FPS, 카메라 위치, 감도·속도 슬라이더, 임시 조명 on/off)
-// 12주차~: 조명 모드 메뉴, 효과(그림자·후처리) 조절이 추가될 예정
+// 11주차: 디버그 창 (FPS, 카메라 위치, 감도·속도 슬라이더)
+// 12주차: 조명 모드 전환, 손전등·전구·환경광 조절, 그림자·후처리 on/off 자리
 struct GLFWwindow;
 class Camera;
 struct LightingSettings;
+class Scene;
 
 class UI {
 public:
@@ -19,5 +20,5 @@ public:
     bool wantsMouse() const;
 
     // 반환값: "시작 위치로" 버튼이 눌렸으면 true
-    bool drawDebugWindow(Camera& camera, LightingSettings& lighting, bool cursorCaptured);
+    bool drawDebugWindow(Camera& camera, LightingSettings& lighting, Scene& scene, bool cursorCaptured);
 };

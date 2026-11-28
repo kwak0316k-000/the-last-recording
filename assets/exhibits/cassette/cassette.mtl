@@ -1,0 +1,14 @@
+newmtl portable_cassette_player
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/portable_cassette_player_diff_1k.jpg
+norm textures/portable_cassette_player_nor_gl_1k.jpg
+map_Bump textures/portable_cassette_player_nor_gl_1k.jpg
+map_Pr textures/portable_cassette_player_arm_1k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl portable_cassette_player_glass
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/portable_cassette_player_diff_1k.jpg
+norm textures/portable_cassette_player_nor_gl_1k.jpg
+map_Bump textures/portable_cassette_player_nor_gl_1k.jpg
+map_Pr textures/portable_cassette_player_arm_1k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

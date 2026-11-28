@@ -1,0 +1,10 @@
+{
+  "gltf": "다운받은폴더/scene.gltf",
+  "out": "assets/exhibits/gramophone",
+  "name": "gramophone",
+  "height_m": 0.55,
+  "parts": {
+    "disc":  {"nodes": ["Object001"], "anim_node": "Object001"},
+    "crank": {"nodes": ["Object002"], "anim_node": "Object002"}
+  }
+}
