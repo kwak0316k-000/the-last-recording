@@ -7,6 +7,7 @@
 #include "Room.h"
 #include "Shader.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,10 @@ struct LightingSettings {
     float debugAmbient = 0.45f;
     DirLight debugDirLight{ true, { -0.3f, -1.0f, -0.5f }, { 1.0f, 0.95f, 0.85f }, 0.7f };
 
+    // (B, 13주차) Normal mapping: 노멀 맵으로 표면 요철을 빛에 반영
+    bool normalMapping = true;
+    float normalStrength = 1.0f;        // 0 = 평평, 1 = 원래 세기, 2 = 과장 (발표 비교용)
+
     // 이후 효과 on/off 자리 (아직 동작 없음)
     bool shadowsEnabled = false;        // TODO(13주차): shadow mapping
     bool postProcessEnabled = false;    // TODO(14주차): 필름 그레인·비네팅
@@ -49,6 +54,18 @@ public:
     std::string interact(const Camera& camera);
     // (B) 조준점 + "[E] Gramophone - play" 같은 안내 (ImGui 전경에 그림). ui.beginFrame() 뒤에 호출
     void drawAimHud(const Camera& camera, bool cursorCaptured) const;
+
+    // (B) 숙여서 보기: 전화기·오르골·카세트를 재생하면 시야가 그 전시품 앞으로 스윽 내려감
+    //     player = 실제 플레이어 카메라 (걷기·충돌은 그대로), 결과는 view() 로 받아서 렌더링·손전등·조준에 사용
+    //     정지하거나 WASD 로 움직이면 다시 일어섬
+    void updateView(const Camera& player, bool playerMoved, float dt);
+    const Camera& view() const { return m_view; }
+
+    // (B) 전화 다이얼: 수화기를 든 동안 숫자 키('0'~'9') → 그 숫자만큼 다이얼 돌리기 (최대 3자리)
+    //     '\n'(Enter) → 바로 걸기 (번호가 없으면 끊기). main.cpp 에서 키를 넘겨줌
+    void phoneKey(char key);
+    bool phoneWantsDigits() const { return m_phonePhase == PhonePhase::Dialing; }
+    bool leanEnabled = true;   // 배치 창에서 끄고 켜기
 
     Room& room() { return m_room; }
     const Room& room() const { return m_room; }
@@ -80,6 +97,37 @@ private:
         // 기본값 (Reset 버튼용)
         float dx, dz, dYaw, dItem, dStand;
     };
+    // ---------------- (B) 전화 통화 (전화기 E: 수화기 들기 → 9-1-1 → 신호음 → 딸깍 → 지지직 → 내려놓기) ----------------
+    // 움직임 시간표는 assets/exhibits/phone/parts.txt (handset 의 move, dial 의 keys). 여기서는
+    // 그 시간표 위의 사건(수화기 숨기기, 소리 신호, 끝나면 멈추기)과 늘어난 수화기줄을 맡는다
+    enum class PhonePhase { Idle, Lifting, Dialing, Calling, HangingUp };
+    void startPhoneCall();
+    void hangUpPhone(const char* why);
+    void updatePhoneCall(float dt);
+    void phoneCue(const char* what);    // 소리 자리 (지금은 콘솔 출력)
+    void updateCord();                  // 손에 든 수화기 줄: 전화기 → 왼손(시야 왼쪽 위)
+    PhonePhase m_phonePhase = PhonePhase::Idle;
+    float m_phonePhaseT = 0.0f;         // 지금 단계에 들어온 뒤 지난 시간
+    std::string m_dialDigits;           // 입력한 번호 (최대 3자리)
+    std::string m_dialQueue;            // 아직 다이얼을 안 돌린 숫자
+    bool m_dialBusy = false, m_dialEnter = false;
+    float m_dialCur = 0.0f, m_dialT = 0.0f, m_dialIdleT = 0.0f;
+    bool m_handsetInHand = false;      // 수화기를 손에 듦 (받침 위 수화기 숨김)
+    bool m_cordActive = false;         // 늘어난 줄을 그림 (원래 줄 숨김)
+    std::unique_ptr<Mesh> m_cordMesh;   // 늘어난 줄 (길이가 바뀌면 다시 만듦)
+    float m_cordLen = -1.0f;
+    glm::mat4 m_cordModel{ 1.0f };
+    Texture m_cordDiffuse, m_cordRough, m_cordNormal;
+
+    // 숙여서 보기 상태
+    int m_leanIndex = -1;          // 숙여서 보고 있는 배치표 항목 (-1 = 서 있음)
+    float m_leanBlend = 0.0f;      // 0 = 서 있음, 1 = 완전히 숙임
+    glm::vec3 m_leanEye{ 0.0f };   // 숙였을 때 눈 위치
+    float m_leanYaw = 0.0f, m_leanPitch = 0.0f;
+    Camera m_view;
+    glm::vec3 leanFocus(int index) const;
+    bool leanPose(int index, const Camera& player, glm::vec3& eye, float& yaw, float& pitch) const;
+
     // 조준한 배치표 항목 번호 (전시품·바닥 손전등만, 없으면 -1)
     int aimTarget(const Camera& camera) const;
 

@@ -6,11 +6,24 @@
 #include "../imgui/imgui_impl_glfw.h"
 #include "../imgui/imgui_impl_opengl3.h"
 
+#include <fstream>
+
 bool UI::init(GLFWwindow* window)
 {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
+
+    // (B) 글꼴: 0번 = 창(Debug, Layout)용 기본 글꼴 그대로
+    //           1번 = 게임 안 안내 글씨(조준 안내, 전화 다이얼)용 큰 글꼴 (기본의 3배). Scene::drawAimHud 가 사용
+    ImGuiIO& io = ImGui::GetIO();
+    io.Fonts->AddFontDefault();
+    const char* winFont = "C:/Windows/Fonts/segoeui.ttf";   // 크게 써도 또렷한 Windows 기본 글꼴
+    if (!(std::ifstream(winFont).good() && io.Fonts->AddFontFromFileTTF(winFont, 13.0f * 3.0f * 1.15f))) {
+        ImFontConfig cfg;
+        cfg.SizePixels = 13.0f * 3.0f;
+        io.Fonts->AddFontDefault(&cfg);
+    }
     if (!ImGui_ImplGlfw_InitForOpenGL(window, true)) return false;
     if (!ImGui_ImplOpenGL3_Init("#version 330")) return false;
     return true;
@@ -114,7 +127,12 @@ bool UI::drawDebugWindow(Camera& camera, LightingSettings& lighting, Scene& scen
     }
 
     // ---------------- 효과 (이후 주차) ----------------
-    if (ImGui::CollapsingHeader("Effects")) {
+    if (ImGui::CollapsingHeader("Effects", ImGuiTreeNodeFlags_DefaultOpen)) {
+        // (B, 13주차) Normal mapping
+        ImGui::Checkbox("Normal mapping", &lighting.normalMapping);
+        ImGui::BeginDisabled(!lighting.normalMapping);
+        ImGui::SliderFloat("Normal strength", &lighting.normalStrength, 0.0f, 2.0f, "%.2f");
+        ImGui::EndDisabled();
         ImGui::BeginDisabled(); // 아직 구현 전이라 회색으로 표시만
         ImGui::Checkbox("Shadows (week 13)", &lighting.shadowsEnabled);
         ImGui::Checkbox("Post-processing (week 14)", &lighting.postProcessEnabled);

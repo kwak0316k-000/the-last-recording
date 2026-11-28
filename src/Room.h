@@ -71,6 +71,7 @@ private:
         std::unique_ptr<Mesh> mesh;
         Texture diffuse;
         Texture roughness;          // 텍스처 유닛 1 (G 채널 = 거칠기). 모델(B)과 같은 규칙
+        Texture normal;             // 텍스처 유닛 2 (노멀 맵, 13주차 B). 파일이 없으면 평평한 법선
         glm::vec3 tint{ 1.0f };
     };
 

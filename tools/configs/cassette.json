@@ -3,5 +3,52 @@
   "out": "assets/exhibits/cassette",
   "name": "cassette",
   "scale": 1.4,
-  "parts": {}
+  "parts": {
+    "door": {
+      "nodes": [
+        "portable_cassette_player_lid"
+      ],
+      "pivot_center_of": [
+        "portable_cassette_player_lid"
+      ],
+      "pivot_src": [
+        null,
+        -0.033,
+        0.0175
+      ],
+      "axis_src": [
+        1,
+        0,
+        0
+      ],
+      "motion": "keys once 0:0 0.8:80 2.9:80 3.5:0"
+    },
+    "tape": {
+      "nodes": [
+        "portable_cassette_player_casette"
+      ],
+      "pivot_center_of": [
+        "portable_cassette_player_casette"
+      ],
+      "motion": "move once 0:0,0,0 0.8:0,0,0 1.4:0.05,0.09,0.02 2.0:0.1098,0.09,0.02 2.7:0.1098,-0.012,0.02 2.9:0.1098,-0.012,0"
+    }
+  },
+  "pre_rotate": [
+    {
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "deg": -90
+    },
+    {
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "deg": 180
+    }
+  ]
 }

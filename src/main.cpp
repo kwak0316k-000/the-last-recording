@@ -26,6 +26,7 @@ struct InputState {
     bool eWasDown = false;       // (B) E: 조준한 전시품 재생/정지, 손전등 줍기
     bool clickWasDown = false;   // (B) 시점 조작 중 왼쪽 클릭: E와 같은 동작
     bool fWasDown = false;       // (A) F: 손전등 켜기/끄기
+    bool digitWasDown[10] = {}, keypadWasDown[10] = {}, enterWasDown = false, kpEnterWasDown = false; // (B) 전화 다이얼
 };
 
 void setCursorCaptured(GLFWwindow* window, InputState& input, UI& ui, bool captured)
@@ -164,21 +165,33 @@ int main()
         bool clicked = clickDown && !input.clickWasDown && wasCaptured;
         input.clickWasDown = clickDown;
         if ((ePressed || clicked) && input.cursorCaptured)
-            scene.interact(camera);
+            scene.interact(scene.view());   // (B) 숙여서 보는 중이면 숙인 시선 기준
+        // --- (B) 전화 다이얼: 수화기를 든 동안 숫자 키(위쪽 줄·키패드) / Enter ---
+        for (int d = 0; d < 10; ++d) {
+            bool top = pressedOnce(window, GLFW_KEY_0 + d, input.digitWasDown[d]);
+            bool pad = pressedOnce(window, GLFW_KEY_KP_0 + d, input.keypadWasDown[d]);
+            if ((top || pad) && input.cursorCaptured && scene.phoneWantsDigits()) scene.phoneKey(char('0' + d));
+        }
+        bool enter = pressedOnce(window, GLFW_KEY_ENTER, input.enterWasDown);
+        bool kpEnter = pressedOnce(window, GLFW_KEY_KP_ENTER, input.kpEnterWasDown);
+        if ((enter || kpEnter) && input.cursorCaptured && scene.phoneWantsDigits()) scene.phoneKey('\n');
         scene.update(dt);
+        // (B) 숙여서 보기: 전화기·오르골·카세트 재생 중엔 시야가 전시품 앞으로 (WASD 로 움직이면 일어섬)
+        scene.updateView(camera, move.forward || move.back || move.left || move.right, dt);
+        const Camera& view = scene.view();
 
         // --- (A) 손전등 켜기/끄기: F 키 (주운 뒤에만 동작) ---
         bool fPressed = pressedOnce(window, GLFW_KEY_F, input.fWasDown);
         if (fPressed && input.cursorCaptured)
             scene.flashlight().toggle();
-        scene.updateLights(camera, dt); // 손전등이 시선을 따라가고, 복도 전구가 깜빡임
+        scene.updateLights(view, dt); // 손전등이 시선을 따라가고, 복도 전구가 깜빡임 (B: 숙인 시선 포함)
 
         // --- UI ---
         ui.beginFrame();
         if (ui.drawDebugWindow(camera, lighting, scene, input.cursorCaptured))
             camera.placeAt(spawn.x, spawn.y, scene.room().spawnYaw());
         scene.drawLayoutWindow(camera); // (B) 배치 편집 창
-        scene.drawAimHud(camera, input.cursorCaptured); // (B) 조준점 + 대상 안내
+        scene.drawAimHud(view, input.cursorCaptured); // (B) 조준점 + 대상 안내
 
         // --- 렌더링 ---
         int fbW, fbH;
@@ -188,7 +201,7 @@ int main()
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         if (fbW > 0 && fbH > 0) // 최소화 상태에서는 aspect 계산 불가
-            scene.render(camera, static_cast<float>(fbW) / fbH, lighting);
+            scene.render(view, static_cast<float>(fbW) / fbH, lighting);   // (B) 숙인 시선으로 그림
 
         ui.endFrame();
         glfwSwapBuffers(window);
