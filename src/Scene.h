@@ -5,6 +5,7 @@
 #include "Light.h"
 #include "Model.h"
 #include "Room.h"
+#include "ShadowMap.h"
 #include "Shader.h"
 
 #include <memory>
@@ -34,8 +35,17 @@ struct LightingSettings {
     bool normalMapping = true;
     float normalStrength = 1.0f;        // 0 = 평평, 1 = 원래 세기, 2 = 과장 (발표 비교용)
 
+    // 손전등 그림자 (13주차)
+    bool shadowsEnabled = true;
+    float shadowBiasMin = 0.0005f;  // 빛을 정면으로 받는 면의 bias
+    float shadowBiasMax = 0.005f;   // 비스듬한 면의 bias (기울기에 비례해서 키움 → shadow acne 방지)
+    int pcfRadius = 1;              // 0 = 딱딱한 그림자, 1 = 3x3, 2 = 5x5 (부드러운 가장자리) — PCSS 끌 때 사용
+    bool softShadows = true;        // PCSS: 물체에 닿는 곳은 선명, 멀어질수록 넓고 흐린 그림자 (실제 그림자처럼)
+    float lightSize = 0.015f;       // 손전등 발광부 크기 (실제 손전등 약 3cm 기준). 클수록 그림자가 더 흐려짐
+    float shadowStrength = 0.85f;   // 그림자 진하기 (1 = 새까맣게, 실제로는 반사광 때문에 완전히 검지 않음)
+    int shadowMapSize = 2048;       // 그림자 맵 해상도 (클수록 선명, 느림)
+
     // 이후 효과 on/off 자리 (아직 동작 없음)
-    bool shadowsEnabled = false;        // TODO(13주차): shadow mapping
     bool postProcessEnabled = false;    // TODO(14주차): 필름 그레인·비네팅
 };
 
@@ -141,6 +151,8 @@ private:
 
     // 형상만 그리는 함수 (13주차 shadow depth 패스에서도 같은 함수를 재사용할 예정)
     void drawGeometry(Shader& shader, bool bindMaterials);
+    // (A, 13주차) 손전등 시점 깊이 패스. 그림자를 그렸으면 true
+    bool renderShadowPass(const LightingSettings& lighting, glm::mat4& lightSpace);
 
     Room m_room;
     Shader m_basicShader;
@@ -159,6 +171,11 @@ private:
     Model m_cabinet;                             // 전시실 왼쪽 벽 찬장 (장식)
     Model m_flashlightModel;                     // 복도 바닥에 떨어진 손전등 (주우면 안 그림)
     bool m_flashlightOnFloor = true;
+
+    // (A, 13주차) 손전등 그림자: 손전등 시점 깊이 패스 → basic 셰이더에서 비교
+    Shader m_depthShader;
+    ShadowMap m_shadowMap;
+    static constexpr int kShadowUnit = 3; // 텍스처 유닛 3 (0 색, 1 거칠기, 2 노멀맵(B))
 
     std::vector<Model*> m_exhibits;   // 재생할 수 있는 전시품 (interact 대상)
     std::vector<Model*> m_allModels;  // 항상 그리는 모델 (전시품 + 받침대 + 소품, 바닥 손전등 제외)

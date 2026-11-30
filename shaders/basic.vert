@@ -10,11 +10,13 @@ uniform mat4 uModel;
 uniform mat4 uView;
 uniform mat4 uProj;
 uniform mat3 uNormalMatrix; // transpose(inverse(mat3(uModel)))
+uniform mat4 uLightSpace;   // flashlight projection * view (week 13 shadows)
 
 out vec3 vWorldPos;
 out vec3 vNormal;
 out vec2 vUV;
 out vec3 vTangent; // for TBN matrix in normal mapping (week 13)
+out vec4 vLightSpacePos; // position seen from the flashlight (shadow lookup)
 
 void main()
 {
@@ -23,5 +25,6 @@ void main()
     vNormal = normalize(uNormalMatrix * aNormal);
     vTangent = normalize(mat3(uModel) * aTangent);
     vUV = aUV;
+    vLightSpacePos = uLightSpace * world;
     gl_Position = uProj * uView * world;
 }

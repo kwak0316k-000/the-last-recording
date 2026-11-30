@@ -115,6 +115,12 @@ bool UI::drawDebugWindow(Camera& camera, LightingSettings& lighting, Scene& scen
         ImGui::SliderFloat("Inner angle", &fl.innerDeg, 2.0f, 40.0f, "%.1f deg");
         ImGui::SliderFloat("Outer angle", &fl.outerDeg, 2.0f, 60.0f, "%.1f deg");
         if (fl.outerDeg < fl.innerDeg + 0.5f) fl.outerDeg = fl.innerDeg + 0.5f; // 바깥 원은 항상 안쪽보다 크게
+        // 손에 든 위치 (13주차): 눈에서 떨어질수록 그림자가 잘 보임. 오른쪽은 충돌 반지름(0.3m)보다 작게
+        ImGui::SliderFloat("Offset right", &fl.offsetRight, 0.0f, 0.28f, "%.2f m");
+        ImGui::SliderFloat("Offset down", &fl.offsetDown, 0.0f, 0.6f, "%.2f m");
+        // 재생 중 깜빡임 테스트용 (실제로는 B의 재생 코드가 setFlicker 호출)
+        bool flicker = fl.isFlickering();
+        if (ImGui::Checkbox("Flicker (debug)", &flicker)) fl.setFlicker(flicker);
     }
 
     // ---------------- 복도 전구 ----------------
@@ -133,8 +139,25 @@ bool UI::drawDebugWindow(Camera& camera, LightingSettings& lighting, Scene& scen
         ImGui::BeginDisabled(!lighting.normalMapping);
         ImGui::SliderFloat("Normal strength", &lighting.normalStrength, 0.0f, 2.0f, "%.2f");
         ImGui::EndDisabled();
-        ImGui::BeginDisabled(); // 아직 구현 전이라 회색으로 표시만
-        ImGui::Checkbox("Shadows (week 13)", &lighting.shadowsEnabled);
+        // 손전등 그림자 (13주차)
+        ImGui::Checkbox("Flashlight shadows", &lighting.shadowsEnabled);
+        ImGui::SliderFloat("Bias min", &lighting.shadowBiasMin, 0.0f, 0.005f, "%.4f");
+        ImGui::SliderFloat("Bias max", &lighting.shadowBiasMax, 0.0f, 0.02f, "%.4f");
+        ImGui::SliderFloat("Shadow strength", &lighting.shadowStrength, 0.0f, 1.0f, "%.2f");
+        ImGui::Checkbox("Soft shadows (PCSS)", &lighting.softShadows);
+        if (lighting.softShadows) {
+            ImGui::SliderFloat("Light size", &lighting.lightSize, 0.005f, 0.15f, "%.3f");
+        } else {
+            ImGui::SliderInt("PCF radius", &lighting.pcfRadius, 0, 3);
+            ImGui::SameLine(); ImGui::TextDisabled("(%dx%d)", lighting.pcfRadius * 2 + 1, lighting.pcfRadius * 2 + 1);
+        }
+        const int sizes[] = { 1024, 2048, 4096 };
+        const char* sizeNames[] = { "1024", "2048", "4096" };
+        int sizeIdx = lighting.shadowMapSize >= 4096 ? 2 : (lighting.shadowMapSize >= 2048 ? 1 : 0);
+        if (ImGui::Combo("Shadow map size", &sizeIdx, sizeNames, IM_ARRAYSIZE(sizeNames)))
+            lighting.shadowMapSize = sizes[sizeIdx];
+
+        ImGui::BeginDisabled(); // 14주차 구현 전이라 회색으로 표시만
         ImGui::Checkbox("Post-processing (week 14)", &lighting.postProcessEnabled);
         ImGui::EndDisabled();
     }

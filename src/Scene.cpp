@@ -15,6 +15,10 @@ bool Scene::init()
     }
     m_room.build();
 
+    // (A, 13주차) 그림자 깊이 패스 셰이더. 실패해도 그림자만 꺼지고 나머지는 동작
+    if (!m_depthShader.load("shaders/shadow_depth.vert", "shaders/shadow_depth.frag"))
+        std::cerr << "[Scene] shadow depth shader failed - shadows disabled\n";
+
     // ---------------- (A) 복도 깜빡이는 전구 ----------------
     m_corridorBulb.light.enabled = true;
     m_corridorBulb.light.position = m_room.corridorBulbPosition();
@@ -523,20 +527,42 @@ void Scene::drawGeometry(Shader& shader, bool bindMaterials)
 
 void Scene::updateLights(const Camera& camera, float dt)
 {
-    // (B) 숙여서 볼 때: 손전등은 눈 오른쪽 아래(12cm)에 달려 있어서 가까이서는 빛이 화면 한쪽으로 치우침
+    // (B) 숙여서 볼 때: 손전등은 눈 오른쪽 아래에 달려 있어서 가까이서는 빛이 화면 한쪽으로 치우침
     //     → 숙인 만큼 손전등을 눈 위치로 옮겨서 빛이 화면 가운데(시선 방향)로 가게 함
     //       (A의 Flashlight 는 그대로 두고, 넘겨주는 카메라 위치만 그만큼 반대로 옮김)
+    //     (A, 13주차) 오프셋을 숫자 대신 손전등의 실제 값으로 → ImGui로 오프셋을 바꿔도 맞게 보정됨
     Camera lightCam = camera;
     if (m_leanBlend > 0.0f) {
         float w = m_leanBlend * m_leanBlend * (3.0f - 2.0f * m_leanBlend);
-        lightCam.position -= (camera.right() * 0.12f + glm::vec3(0.0f, -0.12f, 0.0f)) * w;
+        lightCam.position -= (camera.right() * m_flashlight.offsetRight
+                              + glm::vec3(0.0f, -m_flashlight.offsetDown, 0.0f)) * w;
     }
-    m_flashlight.update(lightCam);
+    m_flashlight.update(lightCam, dt);
     m_corridorBulb.update(dt);
+}
+
+bool Scene::renderShadowPass(const LightingSettings& lighting, glm::mat4& lightSpace)
+{
+    // 그림자가 꺼져 있거나 손전등 빛이 없으면(꺼짐·깜빡임 꺼진 순간) 깊이 패스 생략
+    if (!lighting.shadowsEnabled || !m_flashlight.isLit() || !m_depthShader.isValid()) return false;
+    if (!m_shadowMap.create(lighting.shadowMapSize)) return false;
+
+    lightSpace = m_flashlight.lightSpaceMatrix();
+    m_shadowMap.begin();
+    m_depthShader.use();
+    m_depthShader.setMat4("uLightSpace", lightSpace);
+    drawGeometry(m_depthShader, false); // 방 + 전시품 형상만 (본 렌더링과 같은 함수)
+    m_shadowMap.end();
+    return true;
 }
 
 void Scene::render(const Camera& camera, float aspect, const LightingSettings& lighting)
 {
+    // ---- 1) 그림자 깊이 패스 (손전등 시점) ----
+    glm::mat4 lightSpace(1.0f);
+    bool shadows = renderShadowPass(lighting, lightSpace);
+
+    // ---- 2) 본 렌더링 ----
     Shader& s = m_basicShader;
     s.use();
     s.setMat4("uView", camera.view());
@@ -566,6 +592,20 @@ void Scene::render(const Camera& camera, float aspect, const LightingSettings& l
     // ---- 손전등(spot) + 복도 전구(point): 모든 모드에서 켜짐 ----
     setSpotLight(s, m_flashlight.light());
     setPointLights(s, &m_corridorBulb.light, 1);
+
+    // ---- 손전등 그림자 ----
+    s.setBool("uShadowsEnabled", shadows);
+    s.setMat4("uLightSpace", lightSpace);
+    s.setFloat("uShadowBiasMin", lighting.shadowBiasMin);
+    s.setFloat("uShadowBiasMax", lighting.shadowBiasMax);
+    s.setInt("uPcfRadius", lighting.pcfRadius);
+    s.setBool("uSoftShadows", lighting.softShadows);
+    s.setFloat("uLightSize", lighting.lightSize);
+    s.setFloat("uShadowStrength", lighting.shadowStrength);
+    s.setFloat("uShadowNear", Flashlight::kShadowNear);
+    s.setFloat("uShadowFar", Flashlight::kShadowFar);
+    s.setInt("uShadowMap", kShadowUnit);
+    if (shadows) m_shadowMap.bindTexture(kShadowUnit);
 
     drawGeometry(s, true);
 }
