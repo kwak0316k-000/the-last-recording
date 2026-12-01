@@ -1,0 +1,10 @@
+newmtl basecolor_classic_chandelier_1
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Chandelier_01_diff_1k.jpg
+norm textures/Chandelier_01_nor_gl_1k.jpg
+map_Bump textures/Chandelier_01_nor_gl_1k.jpg
+map_Pr textures/Chandelier_01_arm_1k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl lamps_classic_chandelier_1
+Kd 0.8000 0.8000 0.8000
+

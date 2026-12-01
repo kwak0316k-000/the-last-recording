@@ -446,7 +446,7 @@ bool Scene::drawPropsEditor(Camera& camera)
     b.x0 = corridorBounds().x0;   // 문을 지나 복도로도 옮길 수 있게 x 는 전체
     changed |= ImGui::DragFloat("x (m)##prop", &q.x, 0.01f, b.x0, b.x1, "%.2f");
     changed |= ImGui::DragFloat("z (m)##prop", &q.z, 0.01f, b.z0, b.z1, "%.2f");
-    changed |= ImGui::DragFloat("height (m)", &q.y, 0.005f, 0.0f, 3.0f, "%.3f");
+    changed |= ImGui::DragFloat("height (m)", &q.y, 0.005f, 0.0f, RoomDims::EXHIBIT_H, "%.3f");   // 천장까지 (거미줄)
     if (ImGui::Button("Put on what's below")) {   // 아래에 있는 상자·테이블 윗면에 올리기 (없으면 바닥)
         q.y = surfaceBelow(m_propSel);
         changed = true;

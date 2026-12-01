@@ -1,0 +1,7 @@
+newmtl wooden_bookshelf_worn
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/wooden_bookshelf_worn_diff_1k.jpg
+norm textures/wooden_bookshelf_worn_nor_gl_1k.jpg
+map_Bump textures/wooden_bookshelf_worn_nor_gl_1k.jpg
+map_Pr textures/wooden_bookshelf_worn_arm_1k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

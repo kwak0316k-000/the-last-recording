@@ -1,0 +1,21 @@
+{
+  "gltf": "다운받은폴더/12_old_books/scene.gltf",
+  "scale": 1.0,
+  "exclude": [
+    "Book1",
+    "Book3",
+    "Book4",
+    "Book5",
+    "Book6",
+    "Book7",
+    "Book8",
+    "Book9",
+    "Book10",
+    "Book11",
+    "Book12"
+  ],
+  "name": "book_c",
+  "out": "assets/props/book_c",
+  "parts": {},
+  "png_to_jpg": true
+}

@@ -24,6 +24,11 @@ config 예시:
   "pre_rotate": {"axis": [1,0,0], "deg": -90}  변환 전에 모델 전체를 돌림 (세워진 카세트 플레이어를 눕히기)
       pivot_src / axis_src / pivot_center_of 는 돌리기 전 원본 좌표로 적으면 같이 돌아감.
       motion 의 move 값은 최종(돌린 뒤) 좌표
+  "exclude_materials": ["재질이름"]             그 재질을 쓰는 면은 빼고 변환 (반투명 유리 등)
+  "emissive_materials": {"재질": [r,g,b]}      스스로 빛나 보이게 (MTL 의 Ke)
+  "png_to_jpg": true                            알파가 필요 없는 PNG 텍스처는 JPG 로 저장 (용량 줄이기)
+  "max_tex": 1024                               텍스처가 이보다 크면 줄여서 저장
+  "part_scale": 0.8                             그 부품만 pivot 기준으로 줄이기/키우기 (카세트 테이프를 홈에 맞게)
   "speed": 도/초,  "motion": "swing 5 2.0" 처럼 parts.txt 줄 끝에 붙일 움직임 (Model.h 설명 참고)
 
 부품마다 회전 중심(pivot)을 원점으로 옮겨서 저장하고,
@@ -113,7 +118,11 @@ for i in mesh_nodes: assign.setdefault(i, "body")
 picks = {}   # node index -> list of (part, boxes)
 for pname, p in cfg["parts"].items():
     for pk in p.get("pick", []):
-        picks.setdefault(idx[pk["node"]], []).append((pname, [np.array(b, float) for b in pk["boxes"]]))
+        boxes = []
+        for bx in pk["boxes"]:   # 원본 좌표 상자 → pre_rotate 로 돌린 뒤 다시 감싼 상자
+            corners = np.array([pre([bx[i & 1][0], bx[(i >> 1) & 1][1], bx[(i >> 2) & 1][2]]) for i in range(8)])
+            boxes.append(np.array([corners.min(0), corners.max(0)]))
+        picks.setdefault(idx[pk["node"]], []).append((pname, boxes))
 
 def components(P, T):
     # 같은 위치(소수 5자리 기준)를 공유하면 이어진 것으로 보고 삼각형을 조각별로 묶음
@@ -136,6 +145,8 @@ allP = []
 for i in mesh_nodes:
     M = W(i); R = M[:3, :3]; Ninv = np.linalg.inv(R).T; flip = np.linalg.det(R) < 0
     for prim in g["meshes"][nodes[i]["mesh"]]["primitives"]:
+        if "material" in prim and g["materials"][prim["material"]]["name"] in cfg.get("exclude_materials", []):
+            continue   # 예: 랜턴 유리 (반투명은 못 그려서 빼고 빈 틀로)
         at = prim["attributes"]
         P = acc(at["POSITION"]).astype(float) @ M[:3, :3].T + M[:3, 3]
         N = acc(at["NORMAL"]).astype(float) @ Ninv.T if "NORMAL" in at else np.zeros_like(P)
@@ -230,16 +241,40 @@ out = cfg["out"]; os.makedirs(out, exist_ok=True)
 mtlname = cfg["name"] + ".mtl"
 texdir = os.path.join(out, "textures"); os.makedirs(texdir, exist_ok=True)
 tex_of = {}
+used_mats = {mt for prims in geo.values() for (_, _, _, _, mt) in prims}   # 실제로 쓰인 재질만 (빠진 노드의 텍스처는 안 복사)
 for m in g["materials"]:
+    if m["name"] not in used_mats: continue
     pbr = m.get("pbrMetallicRoughness", {}); entry = {}
+    keep_alpha = m.get("alphaMode", "OPAQUE") in ("MASK", "BLEND")
     def texfile(ti):
         img = g["images"][g["textures"][ti["index"]]["source"]]
         src = os.path.join(gdir, img["uri"]); dst = os.path.join(texdir, os.path.basename(img["uri"]))
+        mx = cfg.get("max_tex")   # 너무 큰 텍스처(2K PNG 등)는 이 크기로 줄여서 저장
+        from PIL import Image
+        with Image.open(src) as probe: mode = probe.mode
+        if mode in ("LA", "P", "L", "I;16") and src.lower().endswith(".png"):
+            # 회색+알파(LA)·팔레트 PNG 는 Texture.cpp 가 1·3·4채널만 알아서 RGB/RGBA 로 바꿔 저장 (거미줄 텍스처가 LA)
+            im = Image.open(src).convert("RGBA" if (keep_alpha or mode in ("LA", "P")) else "RGB")
+            if mx and max(im.size) > mx: im = im.resize((mx, mx * im.size[1] // im.size[0]), Image.LANCZOS)
+            im.save(dst); return "textures/" + os.path.basename(img["uri"])
+        jpg = cfg.get("png_to_jpg") and src.lower().endswith(".png") and not keep_alpha   # 알파 필요 없는 PNG → JPG (용량)
+        if mx or jpg:
+            from PIL import Image
+            im = Image.open(src)
+            if mx and max(im.size) > mx: im = im.resize((mx, mx * im.size[1] // im.size[0]), Image.LANCZOS)
+            if jpg:
+                name = os.path.splitext(os.path.basename(img["uri"]))[0] + ".jpg"
+                im.convert("RGB").save(os.path.join(texdir, name), quality=90); return "textures/" + name
+            im.save(dst); return "textures/" + os.path.basename(img["uri"])
         shutil.copy(src, dst); return "textures/" + os.path.basename(img["uri"])
     if "baseColorTexture" in pbr: entry["map_Kd"] = texfile(pbr["baseColorTexture"])
     if "normalTexture" in m: entry["norm"] = texfile(m["normalTexture"])
     if "metallicRoughnessTexture" in pbr: entry["map_Pr"] = texfile(pbr["metallicRoughnessTexture"])
     entry["Kd"] = pbr.get("baseColorFactor", [1, 1, 1, 1])[:3]
+    if m["name"] in cfg.get("emissive_materials", {}):      # 스스로 빛나 보이는 재질 (랜턴 전구)
+        entry["Ke"] = cfg["emissive_materials"][m["name"]]
+    if m.get("alphaMode", "OPAQUE") in ("MASK", "BLEND"):   # 거미줄·종이 데칼: 알파로 구멍 뚫기 (반투명 대신 잘라내기)
+        entry["cutoff"] = float(m.get("alphaCutoff", 0.5))
     tex_of[m["name"]] = entry
 with open(os.path.join(out, mtlname), "w") as f:
     for name, e in tex_of.items():
@@ -247,6 +282,8 @@ with open(os.path.join(out, mtlname), "w") as f:
         if "map_Kd" in e: f.write(f"map_Kd {e['map_Kd']}\n")
         if "norm" in e: f.write(f"norm {e['norm']}\nmap_Bump {e['norm']}\n")
         if "map_Pr" in e: f.write(f"map_Pr {e['map_Pr']}   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)\n")
+        if "Ke" in e: f.write(f"Ke {e['Ke'][0]:.3f} {e['Ke'][1]:.3f} {e['Ke'][2]:.3f}   # 발광 (B 14주차)\n")
+        if "cutoff" in e: f.write(f"alpha_cutoff {e['cutoff']:.3f}   # map_Kd 알파가 이보다 작으면 안 그림 (B 14주차)\n")
         f.write("\n")
 
 summary = []
@@ -257,7 +294,7 @@ for pname, prims in geo.items():
         f.write(f"# {cfg['name']} / {pname}  (pivot at origin, meters, +Y up)\nmtllib {mtlname}\n")
         base = 1; nv = 0; nt = 0; mn = np.full(3, 1e9); mx = -mn
         for P, N, UV, T, mat in prims:
-            Q = norm(P) - piv
+            Q = (norm(P) - piv) * cfg["parts"].get(pname, {}).get("part_scale", 1.0)
             mn = np.minimum(mn, Q.min(0)); mx = np.maximum(mx, Q.max(0))
             f.write("".join(f"v {x:.6f} {y:.6f} {z:.6f}\n" for x, y, z in Q))
             f.write("".join(f"vt {u:.6f} {1 - v:.6f}\n" for u, v in UV))   # glTF(위가 0) -> OBJ(아래가 0)

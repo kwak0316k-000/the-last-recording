@@ -200,6 +200,7 @@ private:
     // (B) 소품
     Model m_cabinet;                             // 전시실 왼쪽 벽 찬장 (장식)
     Model m_flashlightModel;                     // 복도 바닥에 떨어진 손전등 (주우면 안 그림)
+    Model m_lantern, m_chandelier;               // (14주차) 복도 천장 랜턴, 전시실 샹들리에
     bool m_flashlightOnFloor = true;
 
     // (A, 13주차) 손전등 그림자: 손전등 시점 깊이 패스 → basic 셰이더에서 비교

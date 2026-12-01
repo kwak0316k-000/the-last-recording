@@ -32,6 +32,7 @@ class Model {
 public:
     glm::mat4 transform{ 1.0f };  // 방 안에서의 위치/회전/크기
     bool doubleSided = true;      // 원본 glTF 재질이 양면(doubleSided) → 그릴 때 back-face culling 끔
+    float emissiveScale = 1.0f;   // (14주차) 발광 세기 배율 (랜턴 전구가 복도 전구 깜빡임을 따라가게)
 
     bool load(const std::string& dir);            // 예: "assets/exhibits/gramophone"
     void update(float dt);                        // 재생 중이면 부품 회전
@@ -42,6 +43,8 @@ public:
     void togglePlay() { m_playing = !m_playing; }
     bool isPlaying() const { return m_playing; }
     bool hasMovingParts() const;
+    // 알파로 잘라내는 재질(거미줄 등)이 있는지. 있으면 그림자 패스에서 뺌 (깊이 셰이더는 알파를 모름)
+    bool hasCutout() const;
     // 부품의 지금 이동량 (move). 없는 부품이면 (0,0,0)
     glm::vec3 partOffset(const std::string& part) const;
 
@@ -70,6 +73,8 @@ private:
         std::shared_ptr<Texture> roughness;   // 텍스처 유닛 1: uMaterial.roughnessMap (G = 거칠기)
         std::shared_ptr<Texture> normal;      // 텍스처 유닛 2: uMaterial.normalMap (13주차 Normal mapping)
         glm::vec3 tint{ 1.0f };
+        float alphaCutoff = 0.0f;             // >0: 알파 잘라내기 (거미줄). 그림자 패스에서는 안 그림
+        glm::vec3 emissive{ 0.0f };           // 스스로 빛나 보이는 색 (MTL Ke)
     };
     struct Part {
         std::string name;

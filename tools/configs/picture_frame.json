@@ -1,0 +1,7 @@
+{
+  "gltf": "다운받은폴더/fancy_picture_frame_01/fancy_picture_frame_01_1k.gltf",
+  "scale": 1.0,
+  "name": "picture_frame",
+  "out": "assets/props/picture_frame",
+  "parts": {}
+}

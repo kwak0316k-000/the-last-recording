@@ -1,0 +1,8 @@
+newmtl MAT_Paper_Decal
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/MAT_Paper_Decal_baseColor.png
+norm textures/MAT_Paper_Decal_normal.png
+map_Bump textures/MAT_Paper_Decal_normal.png
+map_Pr textures/MAT_Paper_Decal_metallicRoughness.png   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+alpha_cutoff 0.500   # map_Kd 알파가 이보다 작으면 안 그림 (B 14주차)
+

@@ -43,11 +43,25 @@ bool Scene::init()
     ok &= m_cassetteStand.load("assets/props/wooden_table");
     ok &= m_cabinet.load("assets/props/vintage_cabinet");
     ok &= m_flashlightModel.load("assets/props/flashlight");
+    // (B, 14주차) 천장 조명 모델: 복도 랜턴(전구 빛 자리), 전시실 샹들리에(꺼진 장식). 위치는 A의 Room 이 정한 곳
+    ok &= m_lantern.load("assets/props/lantern");
+    ok &= m_chandelier.load("assets/props/chandelier");
+    {
+        using namespace RoomDims;
+        // 랜턴: 0.8배 (높이 0.70m), 윗부분을 복도 천장에 붙임 → 안의 전구가 A의 전구 빛 위치(천장 0.3m 아래) 근처
+        glm::vec3 b = m_room.corridorBulbPosition();
+        const float lanternScale = 0.8f;
+        float lanternH = m_lantern.localMax().y * lanternScale;
+        m_lantern.transform = glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(b.x, CORRIDOR_H - lanternH, b.z)), glm::vec3(lanternScale));
+        // 샹들리에: 윗부분을 전시실 천장 가운데에
+        glm::vec3 c = m_room.chandelierPosition();
+        m_chandelier.transform = glm::translate(glm::mat4(1.0f), glm::vec3(c.x, EXHIBIT_H - m_chandelier.localMax().y, c.z));
+    }
     if (!ok) std::cerr << "[Scene] some models failed to load (check assets/exhibits, assets/props)\n";
 
     m_exhibits = { &m_turntable, &m_gramophone, &m_clock, &m_phone, &m_musicbox, &m_cassette };
     m_allModels = { &m_turntableTable, &m_gramophoneTable, &m_phoneStand, &m_musicboxStand, &m_cassetteStand,
-                    &m_cabinet,
+                    &m_cabinet, &m_lantern, &m_chandelier,
                     &m_turntable, &m_gramophone, &m_clock, &m_phone, &m_musicbox, &m_cassette };
 
     // ---------------- (B) 배치 ----------------
@@ -514,6 +528,8 @@ void Scene::drawAimHud(const Camera& camera, bool cursorCaptured) const
 
 void Scene::drawGeometry(Shader& shader, bool bindMaterials)
 {
+    // (B, 14주차) 알파 잘라내기·발광 값은 Model 이 재질마다 정함 → 방(A)을 그리기 전엔 꺼 둠
+    if (bindMaterials) { shader.setFloat("uMaterial.alphaCutoff", 0.0f); shader.setVec3("uMaterial.emissive", glm::vec3(0.0f)); }
     m_room.draw(shader, bindMaterials);
 
     // (B) 전시품·받침대·소품 그리기 (uModel, uNormalMatrix, uMaterial.* 는 Model::draw 가 설정)
@@ -524,6 +540,7 @@ void Scene::drawGeometry(Shader& shader, bool bindMaterials)
     // (B, 14주차) 주변 소품: 같은 종류 모델을 위치만 바꿔 가며 여러 번 그림 (그림자 패스도 이 함수라 그림자 자동)
     for (const PropInst& q : m_props) {
         Model& m = *m_propTypes[q.type].model;
+        if (!bindMaterials && m.hasCutout()) continue;   // 거미줄: 깊이 패스는 알파를 몰라서 네모 그림자가 생김 → 그림자 없음
         m.transform = propMatrix(q);
         m.draw(shader, bindMaterials);
     }
@@ -537,6 +554,8 @@ void Scene::drawGeometry(Shader& shader, bool bindMaterials)
             m_cordRough.bind(1);   shader.setInt("uMaterial.roughnessMap", 1);
             m_cordNormal.bind(2);  shader.setInt("uMaterial.normalMap", 2);
             shader.setVec3("uMaterial.tint", glm::vec3(1.0f));
+            shader.setFloat("uMaterial.alphaCutoff", 0.0f);
+            shader.setVec3("uMaterial.emissive", glm::vec3(0.0f));
         }
         m_cordMesh->draw();
     }
@@ -558,6 +577,9 @@ void Scene::updateLights(const Camera& camera, float dt)
     m_flashlight.update(camera, dt);
     m_flashlight.offsetRight = oRight; m_flashlight.offsetDown = oDown;
     m_corridorBulb.update(dt);
+    // (B, 14주차) 랜턴 안 전구가 복도 전구 깜빡임에 맞춰 밝아졌다 어두워짐
+    const PointLight& bl = m_corridorBulb.light;
+    m_lantern.emissiveScale = (bl.enabled && m_corridorBulb.baseIntensity > 0.0f) ? bl.intensity / m_corridorBulb.baseIntensity : 0.0f;
 }
 
 bool Scene::renderShadowPass(const LightingSettings& lighting, glm::mat4& lightSpace)

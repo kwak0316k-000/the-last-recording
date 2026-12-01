@@ -1,0 +1,7 @@
+newmtl Rockingchair_01
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Rockingchair_01_diff_1k.jpg
+norm textures/Rockingchair_01_nor_gl_1k.jpg
+map_Bump textures/Rockingchair_01_nor_gl_1k.jpg
+map_Pr textures/Rockingchair_01_arm_1k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

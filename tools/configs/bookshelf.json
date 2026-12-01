@@ -1,0 +1,7 @@
+{
+  "gltf": "다운받은폴더/wooden_bookshelf_worn/wooden_bookshelf_worn_1k.gltf",
+  "scale": 1.0,
+  "name": "bookshelf",
+  "out": "assets/props/bookshelf",
+  "parts": {}
+}

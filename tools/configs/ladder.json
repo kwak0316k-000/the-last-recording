@@ -1,0 +1,7 @@
+{
+  "gltf": "다운받은폴더/wooden_ladder_02/wooden_ladder_02_1k.gltf",
+  "scale": 1.0,
+  "name": "ladder",
+  "out": "assets/props/ladder",
+  "parts": {}
+}

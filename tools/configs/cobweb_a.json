@@ -1,0 +1,11 @@
+{
+  "gltf": "다운받은폴더/cobwebs_asset_pack/scene.gltf",
+  "scale": 0.01,
+  "exclude": [
+    "Object_3",
+    "Object_4"
+  ],
+  "name": "cobweb_a",
+  "out": "assets/props/cobweb_a",
+  "parts": {}
+}
