@@ -75,6 +75,9 @@ public:
     //     '\n'(Enter) → 바로 걸기 (번호가 없으면 끊기). main.cpp 에서 키를 넘겨줌
     void phoneKey(char key);
     bool phoneWantsDigits() const { return m_phonePhase == PhonePhase::Dialing; }
+    // 통화 중(수화기 들기 ~ 내려놓기 끝): main.cpp 가 R·숫자·Enter 말고 다른 입력을 막음
+    bool phoneCallActive() const { return m_phonePhase != PhonePhase::Idle; }
+    void hangUpPhoneKey() { hangUpPhone("hang up (R)"); }   // R 키: 중간에 끊고 나오기
     bool leanEnabled = true;   // 배치 창에서 끄고 켜기
 
     Room& room() { return m_room; }
@@ -117,6 +120,7 @@ private:
     void phoneCue(const char* what);    // 소리 자리 (지금은 콘솔 출력)
     void updateCord();                  // 손에 든 수화기 줄: 전화기 → 왼손(시야 왼쪽 위)
     PhonePhase m_phonePhase = PhonePhase::Idle;
+    float m_phoneCooldown = 0.0f;       // 통화가 끝난 직후 잠깐 다시 못 걸게 (초)
     float m_phonePhaseT = 0.0f;         // 지금 단계에 들어온 뒤 지난 시간
     std::string m_dialDigits;           // 입력한 번호 (최대 3자리)
     std::string m_dialQueue;            // 아직 다이얼을 안 돌린 숫자
@@ -146,6 +150,32 @@ private:
     bool loadLayout();                  // assets/layout.txt → 배치표 (없으면 false, 기본값 유지)
     bool saveLayout();                  // 배치표 → assets/layout.txt
     std::vector<Placement> m_layout;
+
+    // ---------------- (B, 14주차 추가 작업) 주변 소품 (SceneLayout.cpp) ----------------
+    // 종류(PropType): assets/props/catalog.txt 에 적힌 모델들. 종류마다 모델은 한 번만 불러옴
+    // 놓인 소품(PropInst): 같은 종류를 여러 개 놓을 수 있음. assets/props_layout.txt 에 저장
+    //   그릴 때 그 종류 모델의 transform 을 소품마다 바꿔 가며 그림 → 그림자 패스(drawGeometry)도 자동으로 포함
+    struct PropType {
+        std::string key, label;
+        bool collideDefault = true;      // 새로 놓을 때 기본으로 막을지 (상자 O, 바닥의 책 X)
+        std::unique_ptr<Model> model;
+    };
+    struct PropInst {
+        int type = 0;
+        float x = 0.0f, y = 0.0f, z = 0.0f;   // y = 바닥에서 띄운 높이 (상자 위에 책 올리기 등)
+        float yawDeg = 0.0f, scale = 1.0f;
+        bool collide = true;                  // 플레이어가 못 지나가게 막을지
+    };
+    std::vector<PropType> m_propTypes;
+    std::vector<PropInst> m_props;
+    int m_propTypeSel = 0, m_propSel = -1;
+    void loadPropCatalog();
+    bool loadProps();
+    bool saveProps();
+    glm::mat4 propMatrix(const PropInst& p) const;
+    void propBounds(const PropInst& p, glm::vec3& mn, glm::vec3& mx) const;
+    float surfaceBelow(int index) const;      // 이 소품 아래에 있는 가장 높은 윗면 (없으면 바닥 0)
+    bool drawPropsEditor(Camera& camera);     // 배치 창 안의 소품 칸. 바뀌었으면 true
     int m_layoutSelected = 0;
     std::string m_layoutStatus;         // 편집 창 아래 상태 문구 (저장됨 등)
 

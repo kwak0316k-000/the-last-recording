@@ -27,6 +27,7 @@ struct InputState {
     bool clickWasDown = false;   // (B) 시점 조작 중 왼쪽 클릭: E와 같은 동작
     bool fWasDown = false;       // (A) F: 손전등 켜기/끄기
     bool digitWasDown[10] = {}, keypadWasDown[10] = {}, enterWasDown = false, kpEnterWasDown = false; // (B) 전화 다이얼
+    bool rWasDown = false;       // (B) R: 통화 중 강제로 끊고 나오기
 };
 
 void setCursorCaptured(GLFWwindow* window, InputState& input, UI& ui, bool captured)
@@ -137,9 +138,12 @@ int main()
             setCursorCaptured(window, input, ui, true);
 
         // --- 마우스 시점 회전 (콜백 대신 매 프레임 커서 위치를 읽음 → ImGui 콜백과 충돌 없음) ---
+        // (B) 통화 중(수화기 들기 ~ 내려놓기)에는 R(끊기)·숫자 키·Enter 말고는 안 먹게: 시점·이동·E·클릭·F 잠금
+        const bool callLock = scene.phoneCallActive();
+
         double mx, my;
         glfwGetCursorPos(window, &mx, &my);
-        if (input.cursorCaptured) {
+        if (input.cursorCaptured && !callLock) {
             if (input.firstMouse) {
                 input.lastX = mx; input.lastY = my;
                 input.firstMouse = false;
@@ -150,7 +154,7 @@ int main()
 
         // --- 키보드 이동 (ImGui 텍스트 입력 중이 아닐 때만) ---
         MoveInput move;
-        if (input.cursorCaptured || !ImGui::GetIO().WantCaptureKeyboard) {
+        if ((input.cursorCaptured || !ImGui::GetIO().WantCaptureKeyboard) && !callLock) {
             move.forward = glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
             move.back    = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
             move.left    = glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS;
@@ -164,8 +168,11 @@ int main()
         bool clickDown = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
         bool clicked = clickDown && !input.clickWasDown && wasCaptured;
         input.clickWasDown = clickDown;
-        if ((ePressed || clicked) && input.cursorCaptured)
+        if ((ePressed || clicked) && input.cursorCaptured && !callLock)
             scene.interact(scene.view());   // (B) 숙여서 보는 중이면 숙인 시선 기준
+        // --- (B) 통화 중 R: 중간에 끊고 나오기 ---
+        bool rPressed = pressedOnce(window, GLFW_KEY_R, input.rWasDown);
+        if (rPressed && input.cursorCaptured && callLock) scene.hangUpPhoneKey();
         // --- (B) 전화 다이얼: 수화기를 든 동안 숫자 키(위쪽 줄·키패드) / Enter ---
         for (int d = 0; d < 10; ++d) {
             bool top = pressedOnce(window, GLFW_KEY_0 + d, input.digitWasDown[d]);
@@ -182,7 +189,7 @@ int main()
 
         // --- (A) 손전등 켜기/끄기: F 키 (주운 뒤에만 동작) ---
         bool fPressed = pressedOnce(window, GLFW_KEY_F, input.fWasDown);
-        if (fPressed && input.cursorCaptured)
+        if (fPressed && input.cursorCaptured && !callLock)
             scene.flashlight().toggle();
         scene.updateLights(view, dt); // 손전등이 시선을 따라가고, 복도 전구가 깜빡임 (B: 숙인 시선 포함)
 
