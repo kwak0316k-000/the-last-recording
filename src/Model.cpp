@@ -71,6 +71,8 @@ bool Model::load(const std::string& dir)
                 if (!m.diffuseMap.empty()) sub.diffuse = texture(m.diffuseMap, kd);
                 if (!m.roughnessMap.empty()) sub.roughness = texture(m.roughnessMap, glm::vec3(kRoughDefault));
                 if (!m.normalMap.empty()) sub.normal = texture(m.normalMap, kFlatNormal);
+                sub.alphaCutoff = m.alphaCutoff;
+                sub.emissive = m.ke;
             }
             if (!sub.diffuse) sub.diffuse = texture("", kd);  // 텍스처 없는 재질 → kd 단색
             // 거칠기 맵이 없으면 꽤 거친(광택 거의 없는) 단색으로
@@ -134,6 +136,14 @@ bool Model::Part::moves() const
     case Motion::Keys:  return glm::length(axis) > 0.0f;
     case Motion::Move:  return true;
     }
+    return false;
+}
+
+bool Model::hasCutout() const
+{
+    for (const Part& p : m_parts)
+        for (const SubMesh& s : p.subs)
+            if (s.alphaCutoff > 0.0f) return true;
     return false;
 }
 
@@ -244,6 +254,8 @@ void Model::draw(Shader& shader, bool bindMaterials) const
                 s.normal->bind(2);
                 shader.setInt("uMaterial.normalMap", 2);
                 shader.setVec3("uMaterial.tint", s.tint);
+                shader.setFloat("uMaterial.alphaCutoff", s.alphaCutoff);   // 0 = 잘라내기 없음
+                shader.setVec3("uMaterial.emissive", s.emissive * emissiveScale);
             }
             s.mesh->draw();
         }

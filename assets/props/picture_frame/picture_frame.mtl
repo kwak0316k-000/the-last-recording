@@ -1,0 +1,14 @@
+newmtl fancy_picture_frame_01
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/fancy_picture_frame_01_diff_1k.jpg
+norm textures/fancy_picture_frame_01_nor_gl_1k.jpg
+map_Bump textures/fancy_picture_frame_01_nor_gl_1k.jpg
+map_Pr textures/fancy_picture_frame_01_rough_1k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl fancy_picture_frame_01_canvas
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/fancy_picture_frame_01_canvas_diff_1k.jpg
+norm textures/fancy_picture_frame_01_canvas_nor_gl_1k.jpg
+map_Bump textures/fancy_picture_frame_01_canvas_nor_gl_1k.jpg
+map_Pr textures/fancy_picture_frame_01_canvas_rough_1k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

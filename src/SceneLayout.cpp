@@ -23,6 +23,8 @@
 
 namespace {
 const char* kLayoutPath = "assets/layout.txt";
+const char* kPropCatalogPath = "assets/props/catalog.txt";   // (14주차) 소품 종류 목록
+const char* kPropsPath = "assets/props_layout.txt";           // (14주차) 놓인 소품 저장
 
 // 전시실 / 복도 안에서만 움직이도록 범위 (벽에서 약간 띄움)
 struct Bounds { float x0, x1, z0, z1; };
@@ -113,6 +115,13 @@ void Scene::applyLayout()
         const Model* base = p.stand ? p.stand : p.item;
         m_walkArea.addBlocker(base->footprint(PLAYER_RADIUS));
     }
+    // (14주차) 주변 소품: "막기" 를 켠 것만 (바닥에 흩어진 책 같은 건 밟고 지나가게)
+    for (const PropInst& q : m_props) {
+        if (!q.collide || q.type < 0 || q.type >= int(m_propTypes.size())) continue;
+        Model& m = *m_propTypes[q.type].model;
+        m.transform = propMatrix(q);
+        m_walkArea.addBlocker(m.footprint(PLAYER_RADIUS));
+    }
 }
 
 bool Scene::loadLayout()
@@ -132,6 +141,19 @@ bool Scene::loadLayout()
     }
     std::cout << "[Layout] loaded " << count << " entries from " << kLayoutPath << "\n";
     return count > 0;
+}
+
+// 저장할 경로: 파일이 이미 있으면 그 자리, 없으면 assets 폴더가 있는 자리 (작업 디렉터리 기준 후보 중)
+static std::string writablePath(const char* relative)
+{
+    std::string path = resolvePath(relative);
+    std::ifstream exists(path);
+    if (!exists) {
+        const std::string probe = "assets/exhibits/gramophone/parts.txt";
+        std::string found = resolvePath(probe);
+        path = found.substr(0, found.size() - probe.size()) + relative;
+    }
+    return path;
 }
 
 bool Scene::saveLayout()
@@ -197,11 +219,16 @@ void Scene::drawLayoutWindow(Camera& camera)
     }
 
     ImGui::Separator();
-    if (ImGui::Button("Save layout"))
-        m_layoutStatus = saveLayout() ? "Saved to assets/layout.txt" : "Save failed (see console)";
+    if (ImGui::Button("Save layout")) {
+        bool ok = saveLayout();
+        ok = saveProps() && ok;   // (14주차) 주변 소품도 같이 저장 (assets/props_layout.txt)
+        m_layoutStatus = ok ? "Saved (layout.txt + props_layout.txt)" : "Save failed (see console)";
+    }
     ImGui::SameLine();
     if (ImGui::Button("Reload")) {
-        m_layoutStatus = loadLayout() ? "Reloaded from file" : "No layout file yet";
+        bool ok = loadLayout();
+        ok = loadProps() || ok;
+        m_layoutStatus = ok ? "Reloaded from file" : "No layout file yet";
         changed = true;
     }
     ImGui::SameLine();
@@ -215,6 +242,10 @@ void Scene::drawLayoutWindow(Camera& camera)
     if (!m_layoutStatus.empty()) ImGui::TextUnformatted(m_layoutStatus.c_str());
     ImGui::Separator();
     ImGui::Checkbox("Lean in when playing (phone, music box, cassette)", &leanEnabled);
+
+    // (14주차) 주변 소품: 추가·복제·삭제·위치·높이·회전·크기·막기
+    ImGui::Separator();
+    changed |= drawPropsEditor(camera);
 
     if (changed) {
         applyLayout();
@@ -232,4 +263,205 @@ void Scene::drawLayoutWindow(Camera& camera)
         }
     }
     ImGui::End();
+}
+
+// ================= (B, 14주차 추가 작업) 주변 소품 =================
+//
+// assets/props/catalog.txt (소품 종류 목록, 직접 편집)
+//   # 이름  폴더  막기(1/0)  편집 창 표시 이름
+//   crate   assets/props/wooden_crate   1   Wooden crate
+// assets/props_layout.txt (놓인 소품, 편집 창의 Save layout 이 만들어 줌)
+//   # 이름  x  y(높이)  z  회전  크기  막기
+void Scene::loadPropCatalog()
+{
+    m_propTypes.clear();
+    std::ifstream f(resolvePath(kPropCatalogPath));
+    if (!f) { std::cout << "[Props] no " << kPropCatalogPath << " (no extra props)\n"; return; }
+    std::string line;
+    while (std::getline(f, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream ss(line);
+        PropType t;
+        std::string dir;
+        int collide = 1;
+        if (!(ss >> t.key >> dir >> collide)) continue;
+        std::getline(ss >> std::ws, t.label);
+        if (t.label.empty()) t.label = t.key;
+        t.collideDefault = collide != 0;
+        t.model = std::make_unique<Model>();
+        if (!t.model->load(dir)) { std::cerr << "[Props] failed to load " << dir << "\n"; continue; }
+        m_propTypes.push_back(std::move(t));
+    }
+    std::cout << "[Props] " << m_propTypes.size() << " prop types\n";
+}
+
+bool Scene::loadProps()
+{
+    std::ifstream f(resolvePath(kPropsPath));
+    if (!f) return false;
+    m_props.clear();
+    std::string line;
+    while (std::getline(f, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream ss(line);
+        std::string key;
+        PropInst q;
+        int collide = 1;
+        if (!(ss >> key >> q.x >> q.y >> q.z >> q.yawDeg >> q.scale >> collide)) continue;
+        q.type = -1;
+        for (int i = 0; i < int(m_propTypes.size()); ++i)
+            if (m_propTypes[i].key == key) q.type = i;
+        if (q.type < 0) { std::cerr << "[Props] unknown prop type in props_layout.txt: " << key << "\n"; continue; }
+        q.collide = collide != 0;
+        m_props.push_back(q);
+    }
+    m_propSel = m_props.empty() ? -1 : 0;
+    std::cout << "[Props] loaded " << m_props.size() << " props from " << kPropsPath << "\n";
+    return true;
+}
+
+bool Scene::saveProps()
+{
+    std::string path = writablePath(kPropsPath);
+    std::ofstream f(path);
+    if (!f) { std::cerr << "[Props] cannot write " << path << "\n"; return false; }
+    f << "# The Last Recording - extra props (saved from the Layout (B) window)\n";
+    f << "# type  x  y(height)  z  rotation(deg)  scale  blocks(1/0)\n";
+    char buf[192];
+    for (const PropInst& q : m_props) {
+        std::snprintf(buf, sizeof(buf), "%-14s %8.3f %7.3f %8.3f %7.1f %6.3f %d\n",
+                      m_propTypes[q.type].key.c_str(), q.x, q.y, q.z, q.yawDeg, q.scale, q.collide ? 1 : 0);
+        f << buf;
+    }
+    std::cout << "[Props] saved " << path << "\n";
+    return true;
+}
+
+glm::mat4 Scene::propMatrix(const PropInst& p) const
+{
+    glm::mat4 t = glm::translate(glm::mat4(1.0f), glm::vec3(p.x, p.y, p.z));
+    t = glm::rotate(t, glm::radians(p.yawDeg), glm::vec3(0, 1, 0));
+    return glm::scale(t, glm::vec3(p.scale));
+}
+
+void Scene::propBounds(const PropInst& p, glm::vec3& mn, glm::vec3& mx) const
+{
+    Model& m = *m_propTypes[p.type].model;
+    m.transform = propMatrix(p);
+    m.worldBounds(mn, mx);
+}
+
+float Scene::surfaceBelow(int index) const
+{
+    // 이 소품의 바닥 사각형과 겹치는 물건(다른 소품, 받침대, 전시품, 찬장) 중 윗면이 가장 높은 것
+    // 단, 이 소품의 지금 바닥보다 많이 높은 것(위에 올라탄 것)은 제외
+    const PropInst& me = m_props[index];
+    glm::vec3 a0, a1;
+    propBounds(me, a0, a1);
+    float myBottom = a0.y;
+    auto overlaps = [&](const glm::vec3& b0, const glm::vec3& b1) {
+        return a0.x < b1.x && a1.x > b0.x && a0.z < b1.z && a1.z > b0.z;
+    };
+    float best = 0.0f;
+    for (int i = 0; i < int(m_props.size()); ++i) {
+        if (i == index) continue;
+        glm::vec3 b0, b1;
+        propBounds(m_props[i], b0, b1);
+        if (overlaps(b0, b1) && b1.y <= myBottom + 0.05f + (a1.y - a0.y)) best = std::max(best, b1.y);
+    }
+    for (const Placement& pl : m_layout) {
+        if (pl.inCorridor) continue;
+        const Model* ms[2] = { pl.stand, pl.item };
+        for (const Model* m : ms) {
+            if (!m) continue;
+            glm::vec3 b0, b1;
+            m->worldBounds(b0, b1);
+            if (overlaps(b0, b1)) best = std::max(best, b1.y);
+        }
+    }
+    return best;
+}
+
+bool Scene::drawPropsEditor(Camera& camera)
+{
+    using namespace RoomDims;
+    if (!ImGui::CollapsingHeader("Extra props")) return false;
+    if (m_propTypes.empty()) {
+        ImGui::TextDisabled("No prop types (assets/props/catalog.txt)");
+        return false;
+    }
+    bool changed = false;
+
+    // 1) 종류 고르고 추가 (플레이어 앞 1.2m 바닥에)
+    m_propTypeSel = std::min(m_propTypeSel, int(m_propTypes.size()) - 1);
+    if (ImGui::BeginCombo("Prop type", m_propTypes[m_propTypeSel].label.c_str())) {
+        for (int i = 0; i < int(m_propTypes.size()); ++i)
+            if (ImGui::Selectable(m_propTypes[i].label.c_str(), i == m_propTypeSel)) m_propTypeSel = i;
+        ImGui::EndCombo();
+    }
+    if (ImGui::Button("Add in front of me")) {
+        PropInst q;
+        q.type = m_propTypeSel;
+        glm::vec3 f = camera.front();
+        glm::vec2 dir = glm::length(glm::vec2(f.x, f.z)) > 1e-3f ? glm::normalize(glm::vec2(f.x, f.z)) : glm::vec2(1, 0);
+        q.x = camera.position.x + dir.x * 1.2f;
+        q.z = camera.position.z + dir.y * 1.2f;
+        q.yawDeg = 0.0f;
+        q.collide = m_propTypes[q.type].collideDefault;
+        m_props.push_back(q);
+        m_propSel = int(m_props.size()) - 1;
+        changed = true;
+    }
+
+    // 2) 놓인 소품 목록
+    ImGui::Text("Placed: %d", int(m_props.size()));
+    if (ImGui::BeginListBox("##props", ImVec2(-1.0f, ImGui::GetTextLineHeightWithSpacing() * 5.5f))) {
+        for (int i = 0; i < int(m_props.size()); ++i) {
+            char name[96];
+            std::snprintf(name, sizeof(name), "%2d  %s##p%d", i + 1, m_propTypes[m_props[i].type].label.c_str(), i);
+            if (ImGui::Selectable(name, i == m_propSel)) m_propSel = i;
+        }
+        ImGui::EndListBox();
+    }
+    if (m_propSel < 0 || m_propSel >= int(m_props.size())) return changed;
+
+    // 3) 고른 소품 편집
+    if (ImGui::Button("Duplicate")) {
+        PropInst q = m_props[m_propSel];
+        q.x += 0.3f;   // 겹치지 않게 옆으로
+        m_props.push_back(q);
+        m_propSel = int(m_props.size()) - 1;
+        changed = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Delete")) {
+        m_props.erase(m_props.begin() + m_propSel);
+        m_propSel = std::min(m_propSel, int(m_props.size()) - 1);
+        return true;
+    }
+    PropInst& q = m_props[m_propSel];
+    // 전시실 / 복도 중 지금 있는 곳 안에서 움직임
+    Bounds b = (q.x < -WALL_T) ? corridorBounds() : exhibitBounds();
+    b.x0 = corridorBounds().x0;   // 문을 지나 복도로도 옮길 수 있게 x 는 전체
+    changed |= ImGui::DragFloat("x (m)##prop", &q.x, 0.01f, b.x0, b.x1, "%.2f");
+    changed |= ImGui::DragFloat("z (m)##prop", &q.z, 0.01f, b.z0, b.z1, "%.2f");
+    changed |= ImGui::DragFloat("height (m)", &q.y, 0.005f, 0.0f, RoomDims::EXHIBIT_H, "%.3f");   // 천장까지 (거미줄)
+    if (ImGui::Button("Put on what's below")) {   // 아래에 있는 상자·테이블 윗면에 올리기 (없으면 바닥)
+        q.y = surfaceBelow(m_propSel);
+        changed = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Floor")) { q.y = 0.0f; changed = true; }
+    changed |= ImGui::SliderFloat("rotation##prop", &q.yawDeg, -180.0f, 180.0f, "%.0f deg");
+    if (ImGui::Button("0##pr"))   { q.yawDeg = 0.0f;   changed = true; } ImGui::SameLine();
+    if (ImGui::Button("90##pr"))  { q.yawDeg = 90.0f;  changed = true; } ImGui::SameLine();
+    if (ImGui::Button("180##pr")) { q.yawDeg = 180.0f; changed = true; } ImGui::SameLine();
+    if (ImGui::Button("-90##pr")) { q.yawDeg = -90.0f; changed = true; }
+    changed |= ImGui::DragFloat("scale##prop", &q.scale, 0.005f, 0.1f, 5.0f, "%.2f");
+    changed |= ImGui::Checkbox("Blocks the player", &q.collide);
+    q.x = glm::clamp(q.x, b.x0, b.x1);
+    q.z = glm::clamp(q.z, b.z0, b.z1);
+    q.scale = glm::clamp(q.scale, 0.1f, 5.0f);
+    return changed;
 }

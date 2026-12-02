@@ -1,0 +1,7 @@
+{
+  "gltf": "다운받은폴더/Chandelier_01/Chandelier_01_1k.gltf",
+  "scale": 1.0,
+  "name": "chandelier",
+  "out": "assets/props/chandelier",
+  "parts": {}
+}

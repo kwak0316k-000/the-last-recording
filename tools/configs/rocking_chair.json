@@ -1,0 +1,7 @@
+{
+  "gltf": "다운받은폴더/Rockingchair_01/Rockingchair_01_1k.gltf",
+  "scale": 1.0,
+  "name": "rocking_chair",
+  "out": "assets/props/rocking_chair",
+  "parts": {}
+}

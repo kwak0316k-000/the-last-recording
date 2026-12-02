@@ -1,0 +1,5 @@
+newmtl lambert4SG
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/lambert4SG_baseColor.png
+alpha_cutoff 0.637   # map_Kd 알파가 이보다 작으면 안 그림 (B 14주차)
+

@@ -14,6 +14,8 @@ struct ObjMaterial {
     std::string diffuseMap;    // map_Kd  (OBJ 파일 기준 경로를 붙인 최종 경로, 없으면 빈 문자열)
     std::string normalMap;     // norm / map_Bump
     std::string roughnessMap;  // map_Pr  (G 채널 = 거칠기. glTF metallicRoughness / Poly Haven ARM)
+    float alphaCutoff = 0.0f;  // alpha_cutoff (14주차): >0 이면 map_Kd 알파가 이보다 작은 곳은 안 그림 (거미줄)
+    glm::vec3   ke{ 0.0f };    // Ke (14주차): 스스로 빛나 보이는 색 (랜턴 전구). 0 = 없음
 };
 
 struct ObjSubMesh {

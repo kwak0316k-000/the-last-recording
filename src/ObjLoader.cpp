@@ -1,6 +1,7 @@
 ﻿#include "ObjLoader.h"
 #include "Resource.h"
 
+#include <sstream>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -61,6 +62,11 @@ void loadMTL(const std::string& relPath, std::vector<ObjMaterial>& mats)
             cur->normalMap = dir + lastToken(line.substr(9));
         } else if (line.rfind("map_Pr ", 0) == 0) {
             cur->roughnessMap = dir + lastToken(line.substr(7));
+        } else if (line.rfind("Ke ", 0) == 0) {
+            std::istringstream ks(line.substr(3));
+            ks >> cur->ke.x >> cur->ke.y >> cur->ke.z;
+        } else if (line.rfind("alpha_cutoff ", 0) == 0) {
+            cur->alphaCutoff = std::stof(lastToken(line.substr(13)));
         }
     }
 }

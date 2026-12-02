@@ -1,0 +1,17 @@
+{
+  "gltf": "다운받은폴더/lantern_chandelier_01/lantern_chandelier_01_1k.gltf",
+  "scale": 1.0,
+  "exclude_materials": [
+    "lantern_chandelier_01_glass"
+  ],
+  "name": "lantern",
+  "out": "assets/props/lantern",
+  "parts": {},
+  "emissive_materials": {
+    "lantern_chandelier_01_lamp": [
+      1.0,
+      0.75,
+      0.45
+    ]
+  }
+}

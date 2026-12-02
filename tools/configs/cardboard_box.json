@@ -1,0 +1,7 @@
+{
+  "gltf": "다운받은폴더/cardboard_box_01/cardboard_box_01_1k.gltf",
+  "scale": 1.0,
+  "name": "cardboard_box",
+  "out": "assets/props/cardboard_box",
+  "parts": {}
+}

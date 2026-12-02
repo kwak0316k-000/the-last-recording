@@ -1,0 +1,18 @@
+# 주변 소품 종류 목록 (B, 14주차 추가 작업). 한 줄 = 한 종류
+# 이름  폴더  막기(1=플레이어가 못 지나감, 0=밟고 지나감)  편집 창에 보이는 이름
+box_pile         assets/props/box_pile          1  Box pile (big)
+cardboard_box    assets/props/cardboard_box     1  Cardboard box
+bookshelf        assets/props/bookshelf         1  Bookshelf
+rocking_chair    assets/props/rocking_chair     1  Rocking chair
+ladder           assets/props/ladder            1  Ladder
+books_scattered  assets/props/books_scattered   0  Books (12, scattered)
+book_a           assets/props/book_a            0  Book A
+book_b           assets/props/book_b            0  Book B
+book_c           assets/props/book_c            0  Book C
+floor_papers     assets/props/floor_papers      0  Papers on floor
+picture_frame    assets/props/picture_frame     0  Picture frame
+cobweb_a         assets/props/cobweb_a          0  Cobweb A
+cobweb_b         assets/props/cobweb_b          0  Cobweb B
+cobweb_c         assets/props/cobweb_c          0  Cobweb C
+side_table       assets/props/side_table_tall   1  Side table
+wood_table       assets/props/wooden_table      1  Small wooden table

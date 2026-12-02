@@ -43,11 +43,25 @@ bool Scene::init()
     ok &= m_cassetteStand.load("assets/props/wooden_table");
     ok &= m_cabinet.load("assets/props/vintage_cabinet");
     ok &= m_flashlightModel.load("assets/props/flashlight");
+    // (B, 14주차) 천장 조명 모델: 복도 랜턴(전구 빛 자리), 전시실 샹들리에(꺼진 장식). 위치는 A의 Room 이 정한 곳
+    ok &= m_lantern.load("assets/props/lantern");
+    ok &= m_chandelier.load("assets/props/chandelier");
+    {
+        using namespace RoomDims;
+        // 랜턴: 0.8배 (높이 0.70m), 윗부분을 복도 천장에 붙임 → 안의 전구가 A의 전구 빛 위치(천장 0.3m 아래) 근처
+        glm::vec3 b = m_room.corridorBulbPosition();
+        const float lanternScale = 0.8f;
+        float lanternH = m_lantern.localMax().y * lanternScale;
+        m_lantern.transform = glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(b.x, CORRIDOR_H - lanternH, b.z)), glm::vec3(lanternScale));
+        // 샹들리에: 윗부분을 전시실 천장 가운데에
+        glm::vec3 c = m_room.chandelierPosition();
+        m_chandelier.transform = glm::translate(glm::mat4(1.0f), glm::vec3(c.x, EXHIBIT_H - m_chandelier.localMax().y, c.z));
+    }
     if (!ok) std::cerr << "[Scene] some models failed to load (check assets/exhibits, assets/props)\n";
 
     m_exhibits = { &m_turntable, &m_gramophone, &m_clock, &m_phone, &m_musicbox, &m_cassette };
     m_allModels = { &m_turntableTable, &m_gramophoneTable, &m_phoneStand, &m_musicboxStand, &m_cassetteStand,
-                    &m_cabinet,
+                    &m_cabinet, &m_lantern, &m_chandelier,
                     &m_turntable, &m_gramophone, &m_clock, &m_phone, &m_musicbox, &m_cassette };
 
     // ---------------- (B) 배치 ----------------
@@ -55,6 +69,9 @@ bool Scene::init()
     // (배치표·저장·편집 창은 SceneLayout.cpp)
     setupDefaultLayout();
     loadLayout();
+    // (14주차) 주변 소품: 종류 목록(assets/props/catalog.txt) → 놓인 소품(assets/props_layout.txt)
+    loadPropCatalog();
+    loadProps();
     applyLayout();
 
     return true;
@@ -64,6 +81,12 @@ void Scene::update(float dt)
 {
     for (Model* m : m_exhibits) m->update(dt);
     updatePhoneCall(dt);
+
+    // (B, 14주차) 전시품이 하나라도 재생 중이면 손전등 깜빡임 (A의 setFlicker). 모두 멈추면 끔
+    //   E 로 정지할 때, 전화가 끝나서 저절로 멈출 때, 여러 개가 동시에 켜져 있을 때 모두 같은 규칙
+    bool anyPlaying = false;
+    for (const Model* m : m_exhibits) anyPlaying = anyPlaying || m->isPlaying();
+    m_flashlight.setFlicker(anyPlaying);
 }
 
 // ---------------- (B) 전화 통화 ----------------
@@ -169,6 +192,7 @@ void Scene::phoneKey(char key)
 
 void Scene::updatePhoneCall(float dt)
 {
+    m_phoneCooldown = std::max(0.0f, m_phoneCooldown - dt);
     if (m_phonePhase == PhonePhase::Idle) {
         m_handsetInHand = m_cordActive = false;
         m_phone.setPartVisible("handset", true);
@@ -239,6 +263,7 @@ void Scene::updatePhoneCall(float dt)
             m_phone.setPartAngle("dial", 0.0f);
             m_phone.setPlaying(false);
             m_phone.setSequenceTime(0.0f);
+            m_phoneCooldown = 1.0f;   // 끊자마자 한 번 더 누른 E·클릭으로 다시 걸리지 않게
             phoneCue("call ended");
         }
         break;
@@ -348,11 +373,10 @@ std::string Scene::interact(const Camera& camera)
     if (i < 0) return {};
     const Placement& p = m_layout[i];
 
-    // 0) 통화 중인 전화기 → 바로 끊기 (수화기 내려놓기)
-    if (p.item == &m_phone && m_phone.isPlaying()) {
-        hangUpPhone("hang up (E)");
-        return p.item->name();
-    }
+    // 0) 통화 중엔 E·클릭이 막혀 있음 (main.cpp). 끊기는 R 키 → hangUpPhoneKey()
+    if (p.item == &m_phone && m_phone.isPlaying()) return {};
+    // 방금 끊은 전화기: 일어서는 동안(1초) 누른 E·클릭은 무시 (연타로 다시 걸리는 것 방지)
+    if (p.item == &m_phone && m_phoneCooldown > 0.0f) return {};
 
     // 1) 바닥 손전등 → A의 Flashlight 에 넘김 (줍자마자 켜짐)
     if (p.item == &m_flashlightModel) {
@@ -459,10 +483,10 @@ void Scene::drawAimHud(const Camera& camera, bool cursorCaptured) const
             std::string shown;
             for (int k = 0; k < kMaxDigits; ++k) { shown += (k < int(m_dialDigits.size())) ? m_dialDigits[k] : '_'; shown += ' '; }
             std::snprintf(line1, sizeof(line1), "Dial:  %s", shown.c_str());
-            std::snprintf(line2, sizeof(line2), "[0-9] number (up to %d)   [Enter] call   [E] hang up", kMaxDigits);
+            std::snprintf(line2, sizeof(line2), "[0-9] number (up to %d)   [Enter] call   [R] hang up", kMaxDigits);
         } else {
             std::snprintf(line1, sizeof(line1), "Calling %s ...", m_dialDigits.c_str());
-            std::snprintf(line2, sizeof(line2), "[E] hang up");
+            std::snprintf(line2, sizeof(line2), "[R] hang up");
         }
         const char* lines[2] = { line1, line2 };
         float y = ImGui::GetIO().DisplaySize.y * 0.70f;
@@ -504,12 +528,22 @@ void Scene::drawAimHud(const Camera& camera, bool cursorCaptured) const
 
 void Scene::drawGeometry(Shader& shader, bool bindMaterials)
 {
+    // (B, 14주차) 알파 잘라내기·발광 값은 Model 이 재질마다 정함 → 방(A)을 그리기 전엔 꺼 둠
+    if (bindMaterials) { shader.setFloat("uMaterial.alphaCutoff", 0.0f); shader.setVec3("uMaterial.emissive", glm::vec3(0.0f)); }
     m_room.draw(shader, bindMaterials);
 
     // (B) 전시품·받침대·소품 그리기 (uModel, uNormalMatrix, uMaterial.* 는 Model::draw 가 설정)
     for (const Model* m : m_allModels) m->draw(shader, bindMaterials);
     // 바닥 손전등은 주우면(디버그 버튼으로 받아도) 안 그림
     if (m_flashlightOnFloor && !m_flashlight.isOwned()) m_flashlightModel.draw(shader, bindMaterials);
+
+    // (B, 14주차) 주변 소품: 같은 종류 모델을 위치만 바꿔 가며 여러 번 그림 (그림자 패스도 이 함수라 그림자 자동)
+    for (const PropInst& q : m_props) {
+        Model& m = *m_propTypes[q.type].model;
+        if (!bindMaterials && m.hasCutout()) continue;   // 거미줄: 깊이 패스는 알파를 몰라서 네모 그림자가 생김 → 그림자 없음
+        m.transform = propMatrix(q);
+        m.draw(shader, bindMaterials);
+    }
 
     // (B) 손에 든 수화기 줄
     if (m_cordActive && m_cordMesh) {
@@ -520,6 +554,8 @@ void Scene::drawGeometry(Shader& shader, bool bindMaterials)
             m_cordRough.bind(1);   shader.setInt("uMaterial.roughnessMap", 1);
             m_cordNormal.bind(2);  shader.setInt("uMaterial.normalMap", 2);
             shader.setVec3("uMaterial.tint", glm::vec3(1.0f));
+            shader.setFloat("uMaterial.alphaCutoff", 0.0f);
+            shader.setVec3("uMaterial.emissive", glm::vec3(0.0f));
         }
         m_cordMesh->draw();
     }
@@ -527,18 +563,23 @@ void Scene::drawGeometry(Shader& shader, bool bindMaterials)
 
 void Scene::updateLights(const Camera& camera, float dt)
 {
-    // (B) 숙여서 볼 때: 손전등은 눈 오른쪽 아래에 달려 있어서 가까이서는 빛이 화면 한쪽으로 치우침
-    //     → 숙인 만큼 손전등을 눈 위치로 옮겨서 빛이 화면 가운데(시선 방향)로 가게 함
-    //       (A의 Flashlight 는 그대로 두고, 넘겨주는 카메라 위치만 그만큼 반대로 옮김)
-    //     (A, 13주차) 오프셋을 숫자 대신 손전등의 실제 값으로 → ImGui로 오프셋을 바꿔도 맞게 보정됨
-    Camera lightCam = camera;
+    // (B) 숙여서 볼 때: 손전등은 눈 오른쪽 아래(A의 offsetRight / offsetDown)에서 화면 가운데 aimDistance 앞을 향함
+    //     전시품 앞 30~40cm 까지 숙이면 빛 원이 화면 가운데에서 벗어남
+    //     → 숙인 만큼 오프셋을 0 쪽으로 줄여서 (다 숙이면 손전등이 눈 위치) 빛 원이 화면 가운데 오게
+    //       조준점은 손전등에 넘긴 카메라 그대로라 시선 방향과 같아짐
+    //     A의 설정값은 이 프레임 계산에만 잠깐 바꾸고 바로 되돌림 (ImGui 슬라이더 값은 그대로)
+    const float oRight = m_flashlight.offsetRight, oDown = m_flashlight.offsetDown;
     if (m_leanBlend > 0.0f) {
         float w = m_leanBlend * m_leanBlend * (3.0f - 2.0f * m_leanBlend);
-        lightCam.position -= (camera.right() * m_flashlight.offsetRight
-                              + glm::vec3(0.0f, -m_flashlight.offsetDown, 0.0f)) * w;
+        m_flashlight.offsetRight = oRight * (1.0f - w);
+        m_flashlight.offsetDown = oDown * (1.0f - w);
     }
-    m_flashlight.update(lightCam, dt);
+    m_flashlight.update(camera, dt);
+    m_flashlight.offsetRight = oRight; m_flashlight.offsetDown = oDown;
     m_corridorBulb.update(dt);
+    // (B, 14주차) 랜턴 안 전구가 복도 전구 깜빡임에 맞춰 밝아졌다 어두워짐
+    const PointLight& bl = m_corridorBulb.light;
+    m_lantern.emissiveScale = (bl.enabled && m_corridorBulb.baseIntensity > 0.0f) ? bl.intensity / m_corridorBulb.baseIntensity : 0.0f;
 }
 
 bool Scene::renderShadowPass(const LightingSettings& lighting, glm::mat4& lightSpace)

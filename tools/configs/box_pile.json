@@ -1,0 +1,12 @@
+{
+  "gltf": "다운받은폴더/old_paper__cardboard_boxes/scene.gltf",
+  "scale": 1.0,
+  "exclude": [
+    "Object_3"
+  ],
+  "max_tex": 1024,
+  "name": "box_pile",
+  "out": "assets/props/box_pile",
+  "parts": {},
+  "png_to_jpg": true
+}

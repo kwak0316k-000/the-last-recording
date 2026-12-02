@@ -1,0 +1,8 @@
+{
+  "gltf": "다운받은폴더/12_old_books/scene.gltf",
+  "scale": 1.0,
+  "name": "books_scattered",
+  "out": "assets/props/books_scattered",
+  "parts": {},
+  "png_to_jpg": true
+}

@@ -21,6 +21,8 @@ struct Material {
     sampler2D roughnessMap; // texture unit 1, G channel: 0 = smooth, 1 = rough
     vec3 tint;              // multiplied with texture color
     sampler2D normalMap;    // texture unit 2, tangent-space normal (OpenGL convention, +Y up)
+    float alphaCutoff;      // (B, week 14) > 0: discard where diffuse alpha < cutoff (cobwebs). 0 = off
+    vec3 emissive;          // (B, week 14) self-lit color added on top of lighting (lantern bulb). 0 = off
 };
 
 struct DirLight {
@@ -216,7 +218,9 @@ vec3 applyNormalMap(vec3 N)
 void main()
 {
     prepareShadowCoord();
-    vec3 albedo = texture(uMaterial.diffuseMap, vUV).rgb * uMaterial.tint;
+    vec4 baseColor = texture(uMaterial.diffuseMap, vUV);
+    if (uMaterial.alphaCutoff > 0.0 && baseColor.a < uMaterial.alphaCutoff) discard;   // (B) alpha cutout
+    vec3 albedo = baseColor.rgb * uMaterial.tint;
     vec3 N = normalize(vNormal);
     if (!gl_FrontFacing) N = -N;   // double-sided exhibit models (culling disabled for them)
     vec3 Ngeo = N;                 // geometric normal (shadow bias uses this, not the bumpy one)
@@ -261,5 +265,6 @@ void main()
         }
     }
 
+    color += albedo * uMaterial.emissive;   // (B) self-lit parts (lantern bulb), unaffected by lights/shadow
     FragColor = vec4(color, 1.0);
 }

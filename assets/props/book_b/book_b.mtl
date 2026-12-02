@@ -1,0 +1,7 @@
+newmtl Book9
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book9_baseColor.jpg
+norm textures/Book9_normal.jpg
+map_Bump textures/Book9_normal.jpg
+map_Pr textures/Book9_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

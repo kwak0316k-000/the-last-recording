@@ -1,0 +1,84 @@
+newmtl Book1
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book1_baseColor.jpg
+norm textures/Book1_normal.jpg
+map_Bump textures/Book1_normal.jpg
+map_Pr textures/Book1_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book2
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book2_baseColor.jpg
+norm textures/Book2_normal.jpg
+map_Bump textures/Book2_normal.jpg
+map_Pr textures/Book2_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book3
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book3_baseColor.jpg
+norm textures/Book3_normal.jpg
+map_Bump textures/Book3_normal.jpg
+map_Pr textures/Book3_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book4
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book4_baseColor.jpg
+norm textures/Book4_normal.jpg
+map_Bump textures/Book4_normal.jpg
+map_Pr textures/Book4_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book5
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book5_baseColor.jpg
+norm textures/Book5_normal.jpg
+map_Bump textures/Book5_normal.jpg
+map_Pr textures/Book5_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book6
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book6_baseColor.jpg
+norm textures/Book6_normal.jpg
+map_Bump textures/Book6_normal.jpg
+map_Pr textures/Book6_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book7
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book7_baseColor.jpg
+norm textures/Book7_normal.jpg
+map_Bump textures/Book7_normal.jpg
+map_Pr textures/Book7_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book8
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book8_baseColor.jpg
+norm textures/Book8_normal.jpg
+map_Bump textures/Book8_normal.jpg
+map_Pr textures/Book8_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book9
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book9_baseColor.jpg
+norm textures/Book9_normal.jpg
+map_Bump textures/Book9_normal.jpg
+map_Pr textures/Book9_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book10
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book10_baseColor.jpg
+norm textures/Book10_normal.jpg
+map_Bump textures/Book10_normal.jpg
+map_Pr textures/Book10_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book11
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book11_baseColor.jpg
+norm textures/Book11_normal.jpg
+map_Bump textures/Book11_normal.jpg
+map_Pr textures/Book11_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl Book12
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book12_baseColor.jpg
+norm textures/Book12_normal.jpg
+map_Bump textures/Book12_normal.jpg
+map_Pr textures/Book12_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+

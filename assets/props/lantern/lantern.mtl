@@ -1,0 +1,11 @@
+newmtl lantern_chandelier_01
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/lantern_chandelier_01_diff_1k.jpg
+norm textures/lantern_chandelier_01_nor_gl_1k.jpg
+map_Bump textures/lantern_chandelier_01_nor_gl_1k.jpg
+map_Pr textures/lantern_chandelier_01_arm_1k.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
+newmtl lantern_chandelier_01_lamp
+Kd 0.8000 0.7333 0.5533
+Ke 1.000 0.750 0.450   # 발광 (B 14주차)
+

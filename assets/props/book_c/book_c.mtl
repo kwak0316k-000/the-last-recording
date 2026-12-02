@@ -1,0 +1,7 @@
+newmtl Book2
+Kd 1.0000 1.0000 1.0000
+map_Kd textures/Book2_baseColor.jpg
+norm textures/Book2_normal.jpg
+map_Bump textures/Book2_normal.jpg
+map_Pr textures/Book2_metallicRoughness.jpg   # roughness = G channel (glTF metallicRoughness / Poly Haven ARM)
+
