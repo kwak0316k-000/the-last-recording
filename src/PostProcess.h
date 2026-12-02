@@ -17,8 +17,8 @@ struct PostProcessSettings {
     bool enabled = true;
 
     bool grain = true;
-    float grainStrength = 0.08f;  // 필름 그레인 세기
-    float grainSize = 1.5f;       // 알갱이 크기(픽셀). 클수록 굵은 입자
+    float grainStrength = 0.18f;  // 필름 그레인 세기
+    float grainSize = 2.0f;       // 알갱이 크기(픽셀). 클수록 굵은 입자
 
     bool vignette = true;
     float vignetteStrength = 0.8f;  // 가장자리가 얼마나 어두워지는지
@@ -28,7 +28,7 @@ struct PostProcessSettings {
     bool chromatic = true;
     float chromaticStrength = 0.0025f; // 가장자리 색 번짐 (렌즈 색수차)
 
-    bool sepia = false;
+    bool sepia = true;
     float sepiaAmount = 0.5f;          // 낡은 필름의 누런 톤
 
     bool filmFlicker = true;

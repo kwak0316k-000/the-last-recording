@@ -37,7 +37,7 @@ public:
     // ---------- 설정 (ImGui에서 조절) ----------
     float intensity = 3.0f;
     float innerDeg = 11.0f; // 가운데 밝은 원
-    float outerDeg = 20.0f; // 가장자리가 부드럽게 사라지는 바깥 원
+    float outerDeg = 35.0f; // 가장자리가 부드럽게 사라지는 바깥 원
     glm::vec3 color{ 1.0f, 0.93f, 0.80f }; // 살짝 노란 백열 손전등 색
     Attenuation attenuation{ 1.0f, 0.09f, 0.032f }; // 약 15m 앞까지 닿는 정도
 
