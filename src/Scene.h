@@ -4,6 +4,7 @@
 #include "Flashlight.h"
 #include "Light.h"
 #include "Model.h"
+#include "PostProcess.h"
 #include "Room.h"
 #include "ShadowMap.h"
 #include "Shader.h"
@@ -45,8 +46,8 @@ struct LightingSettings {
     float shadowStrength = 0.85f;   // 그림자 진하기 (1 = 새까맣게, 실제로는 반사광 때문에 완전히 검지 않음)
     int shadowMapSize = 2048;       // 그림자 맵 해상도 (클수록 선명, 느림)
 
-    // 이후 효과 on/off 자리 (아직 동작 없음)
-    bool postProcessEnabled = false;    // TODO(14주차): 필름 그레인·비네팅
+    // 후처리 (14주차): 필름 그레인 · 비네팅 · 색수차 · 세피아 · 필름 깜빡임
+    PostProcessSettings post;
 };
 
 class Scene {

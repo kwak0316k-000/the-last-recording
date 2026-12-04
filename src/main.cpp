@@ -106,6 +106,11 @@ int main()
         std::cerr << "Scene init failed (check shaders folder / working directory)\n";
     }
 
+    // (A, 14주차) 후처리 (필름 그레인·비네팅). 셰이더를 못 읽으면 후처리 없이 화면에 바로 그림
+    auto postPtr = std::make_unique<PostProcess>();
+    PostProcess& post = *postPtr;
+    post.init();
+
     Camera camera;
     glm::vec2 spawn = scene.room().spawnXZ();
     camera.placeAt(spawn.x, spawn.y, scene.room().spawnYaw());
@@ -203,17 +208,20 @@ int main()
         // --- 렌더링 ---
         int fbW, fbH;
         glfwGetFramebufferSize(window, &fbW, &fbH);
-        glViewport(0, 0, fbW, fbH);
-        glClearColor(0.01f, 0.01f, 0.012f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        // (A, 14주차) 후처리가 켜져 있으면 장면을 FBO 텍스처에 그림 (꺼져 있으면 화면에 바로)
+        post.begin(fbW, fbH, lighting.post);
 
         if (fbW > 0 && fbH > 0) // 최소화 상태에서는 aspect 계산 불가
             scene.render(view, static_cast<float>(fbW) / fbH, lighting);   // (B) 숙인 시선으로 그림
+
+        // (A, 14주차) FBO 텍스처 → 그레인·비네팅 등 적용 → 화면. ImGui 는 이 다음에 그려서 효과가 안 먹음
+        post.end(static_cast<float>(now), lighting.post);
 
         ui.endFrame();
         glfwSwapBuffers(window);
     }
 
+    postPtr.reset();  // (A, 14주차) 후처리 FBO 도 GL 컨텍스트가 살아있을 때 삭제
     scenePtr.reset(); // GL 컨텍스트가 살아있을 때 버퍼/텍스처 삭제
     ui.shutdown();
     glfwTerminate();

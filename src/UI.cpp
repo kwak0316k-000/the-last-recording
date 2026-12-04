@@ -157,8 +157,24 @@ bool UI::drawDebugWindow(Camera& camera, LightingSettings& lighting, Scene& scen
         if (ImGui::Combo("Shadow map size", &sizeIdx, sizeNames, IM_ARRAYSIZE(sizeNames)))
             lighting.shadowMapSize = sizes[sizeIdx];
 
-        ImGui::BeginDisabled(); // 14주차 구현 전이라 회색으로 표시만
-        ImGui::Checkbox("Post-processing (week 14)", &lighting.postProcessEnabled);
+        // 후처리 (14주차): 낡은 필름 느낌
+        ImGui::SeparatorText("Post-processing");
+        PostProcessSettings& pp = lighting.post;
+        ImGui::Checkbox("Post-processing on", &pp.enabled);
+        ImGui::BeginDisabled(!pp.enabled);
+        ImGui::Checkbox("Film grain", &pp.grain);
+        ImGui::SliderFloat("Grain strength", &pp.grainStrength, 0.0f, 0.3f, "%.3f");
+        ImGui::SliderFloat("Grain size", &pp.grainSize, 1.0f, 4.0f, "%.1f px");
+        ImGui::Checkbox("Vignette", &pp.vignette);
+        ImGui::SliderFloat("Vignette strength", &pp.vignetteStrength, 0.0f, 1.0f);
+        ImGui::SliderFloat("Vignette radius", &pp.vignetteRadius, 0.2f, 1.0f);
+        ImGui::SliderFloat("Vignette softness", &pp.vignetteSoftness, 0.05f, 0.8f);
+        ImGui::Checkbox("Chromatic aberration", &pp.chromatic);
+        ImGui::SliderFloat("Chromatic strength", &pp.chromaticStrength, 0.0f, 0.01f, "%.4f");
+        ImGui::Checkbox("Sepia", &pp.sepia);
+        ImGui::SliderFloat("Sepia amount", &pp.sepiaAmount, 0.0f, 1.0f);
+        ImGui::Checkbox("Film flicker", &pp.filmFlicker);
+        ImGui::SliderFloat("Flicker strength", &pp.flickerStrength, 0.0f, 0.15f, "%.3f");
         ImGui::EndDisabled();
     }
 
